@@ -4,6 +4,7 @@ import com.matreshka.chat_service.application.port.IChatService;
 import com.matreshka.chat_service.delivery.broker.dto.NotificationEvent;
 import com.matreshka.chat_service.delivery.http.dto.*;
 import com.matreshka.chat_service.internal.exceptions.ConflictException;
+import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
 import com.matreshka.chat_service.internal.infrastructure.mapper.IChatMapper;
 import com.matreshka.chat_service.internal.infrastructure.mapper.IRoomMapper;
 import com.matreshka.chat_service.internal.infrastructure.persistence.*;
@@ -50,10 +51,13 @@ public class ChatService implements IChatService {
     }
 
     @Override
-    public RoomResponseDTO getRoom(String roomId) {
-        return roomRepository.findById(roomId)
-                .map(roomMapper::toResponse)
-                .orElse(null);
+    public RoomResponseDTO getRoom(String roomId, String userId) {
+        RoomDocument room = roomRepository.findById(roomId).orElse(null);
+        if (room == null) {
+            return null;
+        }
+        requireParticipant(room, userId);
+        return roomMapper.toResponse(room);
     }
 
     @Override
@@ -78,7 +82,10 @@ public class ChatService implements IChatService {
     }
 
     @Override
-    public void setRead(String roomId, String messageId) {
+    public void setRead(String roomId, String messageId, String userId) {
+        RoomDocument room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new RuntimeException("Комната не найдена"));
+        requireParticipant(room, userId);
 
         MessageDocument message = messageRepository
                 .findByIdAndRoomId(messageId, roomId)
@@ -87,6 +94,12 @@ public class ChatService implements IChatService {
         message.setIsRead(true);
 
         messageRepository.save(message);
+    }
+
+    private void requireParticipant(RoomDocument room, String userId) {
+        if (!room.getParticipants().contains(userId)) {
+            throw new ForbiddenException("Вы не состоите в этой комнате");
+        }
     }
 
     @Override

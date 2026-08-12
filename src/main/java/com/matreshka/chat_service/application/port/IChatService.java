@@ -8,10 +8,10 @@ import java.util.List;
 public interface IChatService {
     String getOrCreateRoom(CreateRoomRequestDTO request);
     NotificationEvent sendMessage(String roomId, SendMessageRequestDTO Message, String senderId);
-    void setRead(String roomId, String messageId);
+    void setRead(String roomId, String messageId, String userId);
     List<MessageResponseDTO> searchMessages(String roomId, String query);
     String getReceiverId(String roomId, String senderId);
-    RoomResponseDTO getRoom(String roomId);
+    RoomResponseDTO getRoom(String roomId, String userId);
     List<RoomResponseDTO> getUserRooms(String userId);
     void markMessagesAsRead(String roomId, String userId);
 }

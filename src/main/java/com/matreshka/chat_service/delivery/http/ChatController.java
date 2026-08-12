@@ -35,8 +35,11 @@ public class ChatController {
     }
 
     @GetMapping("/room/{roomId}")
-    public ResponseEntity<RoomResponseDTO> getRoom(@PathVariable String roomId){
-        RoomResponseDTO room = chatService.getRoom(roomId);
+    public ResponseEntity<RoomResponseDTO> getRoom(
+            @PathVariable String roomId,
+            @AuthenticationPrincipal String userId
+    ){
+        RoomResponseDTO room = chatService.getRoom(roomId, userId);
         return ResponseEntity.status(HttpStatus.OK).body(room);
     }
 
@@ -50,8 +53,12 @@ public class ChatController {
     }
 
     @PatchMapping("/messages/{messageId}/read")
-    public ResponseEntity<Void> setRead(@PathVariable String messageId, @RequestParam String roomId) {
-        chatService.setRead(roomId, messageId);
+    public ResponseEntity<Void> setRead(
+            @PathVariable String messageId,
+            @RequestParam String roomId,
+            @AuthenticationPrincipal String userId
+    ) {
+        chatService.setRead(roomId, messageId, userId);
         return ResponseEntity.ok().build();
     }
 }

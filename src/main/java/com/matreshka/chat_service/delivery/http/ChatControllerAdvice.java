@@ -1,6 +1,7 @@
 package com.matreshka.chat_service.delivery.http;
 
 import com.matreshka.chat_service.internal.exceptions.ConflictException;
+import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,5 +22,11 @@ public class ChatControllerAdvice {
     public ResponseEntity<String> handleConflictException(ConflictException e){
         log.error("Конфликт", e);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<String> handleForbiddenException(ForbiddenException e){
+        log.warn("Доступ запрещён: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
     }
 }
