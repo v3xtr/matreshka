@@ -23,7 +23,7 @@ public interface IUserMapper {
     UserResponseDTO toResponseDTO(Optional<UserEntity> userEntity);
 
     @Mapping(target = "rating", ignore = true)
-    @Mapping(target = "avatar", ignore = true)
+    @Mapping(target = "avatar", source = "avatar")
     @Mapping(target = "name", source = "name")
     @Mapping(target = "favoriteVideos", ignore = true)
     @Mapping(target = "id", source = "id")
