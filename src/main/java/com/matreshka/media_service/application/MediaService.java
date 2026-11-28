@@ -1,6 +1,7 @@
 package com.matreshka.media_service.application;
 
 import com.matreshka.media_service.application.port.IMediaService;
+import com.matreshka.media_service.application.port.IS3Service;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.http.dto.MediaCreateRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
@@ -17,16 +18,8 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.coyote.BadRequestException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
-import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -36,14 +29,10 @@ import java.util.UUID;
 @Slf4j
 public class MediaService implements IMediaService {
 
-    private final S3Presigner s3Presigner;
-    private final S3Client s3Client;
+    private final IS3Service s3Service;
     private final IMediaRepo mediaRepo;
     private final IMediaMapper mediaMapper;
     private final IUserRepo userRepo;
-
-    @Value("${aws.s3.bucket.name}")
-    private String bucketName;
 
     @Override
     public PresignedUrlResponseDTO generatePresignedUrl(String userId, PresignedUrlRequestDTO dto) {
@@ -138,11 +127,7 @@ public class MediaService implements IMediaService {
             }
 
             if (videoEntity.getS3Key() != null) {
-                DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
-                        .bucket(bucketName)
-                        .key(videoEntity.getS3Key())
-                        .build();
-                s3Client.deleteObject(deleteObjectRequest);
+                s3Service.deleteObject(videoEntity.getS3Key());
                 log.info("Deleted from S3: {}", videoEntity.getS3Key());
             }
 
@@ -157,22 +142,10 @@ public class MediaService implements IMediaService {
 
         String s3Key = String.format("%s/%s/%s.%s", userId, folder, UUID.randomUUID(), fileExtension);
 
-        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-                .bucket(bucketName)
-                .key(s3Key)
-                .build();
+        String url = s3Service.generatePresignedPutUrl(s3Key);
 
-        PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
-                .signatureDuration(Duration.ofMinutes(10))
-                .putObjectRequest(putObjectRequest)
-                .build();
-
-        PresignedPutObjectRequest presignedRequest = s3Presigner.presignPutObject(presignRequest);
-
-        String url = presignedRequest.url().toString();
-
-        log.info("Generated Presigned URL for user {}. Bucket: {}, Key: {}, Content-Type (excluded from signature): {}",
-                userId, bucketName, s3Key, type);
+        log.info("Generated Presigned URL for user {}. Key: {}, Content-Type (excluded from signature): {}",
+                userId, s3Key, type);
 
         return new PresignedUrlResponseDTO(url, s3Key);
     }
