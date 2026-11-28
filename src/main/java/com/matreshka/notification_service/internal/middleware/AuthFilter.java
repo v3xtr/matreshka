@@ -43,6 +43,15 @@ public class AuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (path.equals("/actuator/health") ||
+                path.equals("/actuator/prometheus") ||
+                path.equals("/actuator/metrics")) {
+
+            log.debug("[AuthFilter] Skipping auth for actuator path: {}", path);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String token = null;
         Cookie[] cookies = request.getCookies();
 
