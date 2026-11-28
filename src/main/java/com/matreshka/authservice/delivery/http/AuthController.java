@@ -58,9 +58,15 @@ public class AuthController {
         return ResponseEntity.ok("Mail sent");
     }
 
+    @PostMapping("/sendsms")
+    public ResponseEntity<String> sendSms(@Valid @RequestBody SendSmsRequest sendSmsRequestDTO) {
+        notificationService.sendSms(sendSmsRequestDTO.phone());
+        return ResponseEntity.ok("SMS sent");
+    }
+
     @PostMapping("/check-code")
     public ResponseEntity<Boolean> checkCode(@Valid @RequestBody CheckCodeRequest checkCodeDTO) {
-        return ResponseEntity.ok(verificationService.verifyCode(checkCodeDTO.userId(), checkCodeDTO.code()));
+        return ResponseEntity.ok(verificationService.verifyCode(checkCodeDTO.userId(), checkCodeDTO.code(), checkCodeDTO.type()));
     }
 
     @PostMapping("/refresh")

@@ -1,5 +1,6 @@
 package com.matreshka.authservice.delivery.broker;
 
+import com.matreshka.authservice.delivery.broker.dto.NotificationEvent;
 import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.authservice.delivery.broker.port.UserEventPublisher;
 import lombok.RequiredArgsConstructor;
@@ -22,5 +23,16 @@ public class BrokerProducer implements UserEventPublisher {
             log.error("Failed to send event to binding: outputMappingFunc-out-0");
             throw new RuntimeException("Ошибка сервера");
         }
+    }
+
+    public void produce(NotificationEvent notificationEvent){
+
+        boolean sent = streamBridge.send("outputNotificationFunc-out-0", notificationEvent);
+
+        if(!sent){
+            log.error("Failed to send event to binding: outputNotificationFunc-out-0");
+            throw new RuntimeException("Ошибка сервера");
+        }
+
     }
 }

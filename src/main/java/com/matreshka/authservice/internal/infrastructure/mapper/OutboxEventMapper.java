@@ -27,7 +27,12 @@ public abstract class OutboxEventMapper {
                     user.getId(),
                     user.getEmail(),
                     user.getName(),
-                    user.getPhone()
+                    null,
+                    user.getPhone(),
+                    null,
+                    null,
+                    null,
+                    "EMAIL"
             );
 
             return objectMapper.writeValueAsString(event);

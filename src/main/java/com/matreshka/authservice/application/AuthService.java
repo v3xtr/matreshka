@@ -2,6 +2,7 @@ package com.matreshka.authservice.application;
 
 import com.matreshka.authservice.application.model.AuthenticationResult;
 import com.matreshka.authservice.application.port.AuthUseCase;
+import com.matreshka.authservice.delivery.broker.dto.NotificationEvent;
 import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.authservice.delivery.http.dto.*;
 import com.matreshka.authservice.internal.components.IdGenerator;
@@ -20,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 @Service
@@ -54,10 +56,24 @@ public class AuthService implements AuthUseCase {
                 savedUser.getId(),
                 savedUser.getEmail(),
                 savedUser.getName(),
-                savedUser.getPhone()
+                null,
+                savedUser.getPhone(),
+                null,
+                null,
+                null,
+                "EMAIL"
         );
 
         eventPublisher.publishEvent(brokerEvent);
+
+        NotificationEvent notificationEvent = new NotificationEvent(
+                idGenerator.generateId(),
+                savedUser.getId(),
+                "Добро пожаловать, " + savedUser.getName() + "!",
+                LocalDateTime.now()
+        );
+
+        eventPublisher.publishEvent(notificationEvent);
 
         Map<String, String> tokens = jwtService.generateTokens(savedUser.getId());
         saveRefreshToken(savedUser.getId(), tokens.get("refreshToken"));

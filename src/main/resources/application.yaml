@@ -1,3 +1,7 @@
+sms:
+  ru:
+    api-id: ${SMS_RU_API_ID:PUT_REAL_SMS_RU_API_ID_HERE}
+
 spring:
   application:
     name: auth-service
@@ -68,6 +72,8 @@ spring:
           group: auth-service-stream-group
         outputMappingFunc-out-0:
           destination: user.created
+        outputNotificationFunc-out-0:
+          destination: auth-notifications-topic
       kafka:
         binder:
           consumer-properties:
@@ -77,13 +83,14 @@ spring:
   threads:
     virtual:
       enabled: true
+  web:
+    error:
+      include-message: always
+      include-stacktrace: always
+      include-binding-errors: always
 
 server:
   port: 8000
-  error:
-    include-message: always
-    include-stacktrace: always
-    include-binding-errors: always
 
 jwt:
   secrets:

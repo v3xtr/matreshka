@@ -1,5 +1,6 @@
 package com.matreshka.authservice.internal.components;
 
+import com.matreshka.authservice.delivery.broker.dto.NotificationEvent;
 import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.authservice.delivery.broker.port.UserEventPublisher;
 import com.matreshka.authservice.internal.infrastructure.persistence.OutboxEventEntity;
@@ -62,5 +63,22 @@ public class OutboxEventListener {
             log.error("КРИТИЧЕСКАЯ ОШИБКА при создании Outbox записи для пользователя {}: ", brokerEvent.id(), e);
             throw new RuntimeException(e);
         }
+    }
+
+    @EventListener
+    public void handleAuthNotification(NotificationEvent notificationEvent) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                CompletableFuture.runAsync(() -> {
+                    try {
+                        brokerProducer.produce(notificationEvent);
+                        log.info("Auth-уведомление для пользователя {} успешно отправлено в Kafka", notificationEvent.receiverId());
+                    } catch (Exception e) {
+                        log.error("КРИТИЧЕСКАЯ ОШИБКА отправки auth-уведомления в Kafka в afterCommit: ", e);
+                    }
+                });
+            }
+        });
     }
 }
