@@ -96,3 +96,12 @@ jwt:
   secrets:
     access: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
     refresh:  ${JWT_REFRESH_TOKEN_SECRET:placeholder}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+  endpoint:
+    prometheus:
+      enabled: true
