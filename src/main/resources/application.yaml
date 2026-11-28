@@ -89,6 +89,12 @@ server:
   port: 8002
   forward-headers-strategy: framework
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+
 aws:
   s3:
     region: ru-central-1
