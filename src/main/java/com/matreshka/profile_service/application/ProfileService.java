@@ -5,6 +5,7 @@ import com.matreshka.profile_service.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.profile_service.delivery.broker.dto.UserUpdatedEvent;
 import com.matreshka.profile_service.delivery.http.dto.*;
 import com.matreshka.profile_service.internal.configs.JsonNullable;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IEmployeeMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IReviewMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IUserMapper;
@@ -46,7 +47,7 @@ public class ProfileService implements IProfileService {
     public UserUpdatedEvent updateProfile(String userId, UserUpdateRequestDTO dto) {
         log.info("DEBUG: Update request for userId: '{}', dto: {}", userId, dto);
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Пользователь не найден"));
 
         if (isSet(dto.name())) user.setName(dto.name().get());
         if (isSet(dto.address())) user.setAddress(dto.address().get());
@@ -136,7 +137,7 @@ public class ProfileService implements IProfileService {
                 .orElseThrow(() -> new EntityNotFoundException("Сотрудник не найден"));
 
         if (!existingEmployee.getUserEntity().getId().equals(userId)) {
-            throw new SecurityException("Доступ запрещен");
+            throw new ForbiddenException("Доступ запрещен");
         }
 
         employeeMapper.toEntity(dto, existingEmployee);

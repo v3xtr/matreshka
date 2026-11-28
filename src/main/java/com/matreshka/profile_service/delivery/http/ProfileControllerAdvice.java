@@ -1,5 +1,6 @@
 package com.matreshka.profile_service.delivery.http;
 
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.coyote.BadRequestException;
@@ -13,6 +14,13 @@ import org.springframework.security.access.AccessDeniedException;
 @Slf4j
 @RestControllerAdvice
 public class ProfileControllerAdvice {
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<String> handleForbiddenException(ForbiddenException e) {
+        log.error("Forbidden exception: {}", e.getMessage());
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+    }
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<String> handleBadRequestException(BadRequestException e) {
