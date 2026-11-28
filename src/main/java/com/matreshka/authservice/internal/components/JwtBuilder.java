@@ -1,8 +1,8 @@
 package com.matreshka.authservice.internal.components;
 
 import com.matreshka.authservice.internal.configs.AuthProperties;
+import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -51,18 +51,18 @@ public class JwtBuilder {
             return createToken(userId, authProperties.access(), ACCESS_TOKEN_TTL_MILLIS);
         } catch (JwtException e) {
             log.error("[JWT] Refresh token verification failed: {}", e.getMessage());
-            throw new RuntimeException("Invalid refresh token");
+            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
         }
     }
 
-    public String extractUserIdIgnoringExpiration(String token) {
+    /**
+     * Возвращает id пользователя только из валидного (подписанного и не истёкшего) refresh-токена.
+     */
+    public String extractUserIdFromRefresh(String refreshToken) {
         try {
-            Claims claims = parseClaims(token, authProperties.access());
-            return extractUserId(claims);
-        } catch (ExpiredJwtException e) {
-            return extractUserId(e.getClaims());
+            return extractUserId(parseClaims(refreshToken, authProperties.refresh()));
         } catch (JwtException e) {
-            log.error("[JWT] Failed to extract userId: {}", e.getMessage());
+            log.error("[JWT] Failed to extract userId from refresh token: {}", e.getMessage());
             return null;
         }
     }

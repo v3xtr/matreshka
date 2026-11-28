@@ -1,20 +1,22 @@
 package com.matreshka.authservice.application;
 
 import com.matreshka.authservice.application.model.AuthenticationResult;
+import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.AuthUseCase;
 import com.matreshka.authservice.delivery.broker.dto.NotificationEvent;
 import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.authservice.delivery.http.dto.*;
 import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
+import com.matreshka.authservice.internal.components.VerificationTargetLocator;
 import com.matreshka.authservice.internal.configs.PasswordConfig;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
 import com.matreshka.authservice.internal.infrastructure.mapper.UserMapper;
 import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
-import com.matreshka.authservice.internal.repo.RedisAuthCacheRepository;
 import com.matreshka.authservice.internal.repo.UserRepository;
+import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,34 +36,35 @@ public class AuthService implements AuthUseCase {
     private final PasswordConfig passwordEncoder;
     private final JwtBuilder jwtService;
     private final IdGenerator idGenerator;
-    private final RedisAuthCacheRepository authCacheRepository;
+    private final AuthCacheRepository authCacheRepository;
+    private final VerificationTargetLocator targetLocator;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @Override
     public AuthenticationResult<RegisterUserResponse> register(RegisterUserRequest registerUserRequestDTO) {
-        log.info("[AUTH-SERVICE] Регистрация пользователя с email: '{}'", registerUserRequestDTO.email());
+        String email = VerificationType.EMAIL.normalize(registerUserRequestDTO.email());
+        String phone = VerificationType.SMS.normalize(registerUserRequestDTO.phone());
 
-        userRepository.findByEmail(registerUserRequestDTO.email()).ifPresent(user -> {
+        log.info("[AUTH-SERVICE] Регистрация пользователя с email: '{}'", email);
+
+        userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
             throw new ConflictException("Пользователь уже существует");
         });
 
         UserEntity userEntity = userMapper.toUserEntity(registerUserRequestDTO);
+        userEntity.setEmail(email);
+        userEntity.setPhone(phone);
 
         String encodedPassword = passwordEncoder.passwordEncoder().encode(registerUserRequestDTO.password());
 
         UserEntity savedUser = saveToDB(userEntity, encodedPassword);
 
-        UserRegisteredEvent brokerEvent = new UserRegisteredEvent(
+        UserRegisteredEvent brokerEvent = UserRegisteredEvent.ofEmailRegistration(
                 savedUser.getId(),
                 savedUser.getEmail(),
                 savedUser.getName(),
-                null,
-                savedUser.getPhone(),
-                null,
-                null,
-                null,
-                "EMAIL"
+                savedUser.getPhone()
         );
 
         eventPublisher.publishEvent(brokerEvent);
@@ -89,17 +92,11 @@ public class AuthService implements AuthUseCase {
         String inputLogin = loginUserRequestDTO.login().trim();
         log.info("[AUTH-SERVICE] Попытка входа для логина: '{}'", inputLogin);
 
-        UserEntity userEntity;
+        VerificationType loginType = VerificationType.ofLogin(inputLogin);
 
-        if (inputLogin.startsWith("+7") || inputLogin.matches("\\d+")) {
-            userEntity = userRepository.findByPhone(inputLogin).orElseThrow(
-                    () -> new UserNotFoundException("Неверные Данные")
-            );
-        } else {
-            userEntity = userRepository.findByEmail(inputLogin).orElseThrow(
-                    () -> new UserNotFoundException("Неверные Данные")
-            );
-        }
+        UserEntity userEntity = targetLocator.find(loginType.normalize(inputLogin), loginType).orElseThrow(
+                () -> new UserNotFoundException("Неверные Данные")
+        );
 
         if (!passwordEncoder.passwordEncoder().matches(loginUserRequestDTO.password(), new String(userEntity.getPassword()))) {
             throw new IllegalArgumentException("Неверные данные");
@@ -114,27 +111,21 @@ public class AuthService implements AuthUseCase {
     }
 
     @Override
-    public String refreshAccessToken(String accessToken) {
-        try {
-            String userId = jwtService.extractUserIdIgnoringExpiration(accessToken);
+    public String refreshAccessToken(String refreshToken) {
+        String userId = jwtService.extractUserIdFromRefresh(refreshToken);
 
-            if (userId == null) {
-                throw new UnauthorizedException("Пожалуйста авторизуйтесь");
-            }
-
-            String storedRefreshToken = authCacheRepository.findRefreshToken(userId);
-
-            if (storedRefreshToken == null) {
-                throw new UnauthorizedException("Пожалуйста авторизуйтесь");
-            }
-
-            return jwtService.refreshAccessTokenByRefresh(storedRefreshToken);
-
-        } catch (UnauthorizedException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new UnauthorizedException("Ошибка при обновлении токена");
+        if (userId == null) {
+            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
         }
+
+        String storedRefreshToken = authCacheRepository.findRefreshToken(userId);
+
+        if (storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)) {
+            log.warn("[AUTH-SERVICE] Предъявлен refresh-токен, которого нет в хранилище, пользователь: {}", userId);
+            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
+        }
+
+        return jwtService.refreshAccessTokenByRefresh(refreshToken);
     }
 
     @Override

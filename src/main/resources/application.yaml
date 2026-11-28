@@ -83,10 +83,14 @@ spring:
   threads:
     virtual:
       enabled: true
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 10s
   web:
     error:
       include-message: always
-      include-stacktrace: always
+      include-stacktrace: never
       include-binding-errors: always
 
 server:

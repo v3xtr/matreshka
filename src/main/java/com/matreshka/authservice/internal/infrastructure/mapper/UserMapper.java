@@ -20,5 +20,8 @@ public interface UserMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "password", ignore = true)
     @Mapping(target = "description", ignore = true)
+    @Mapping(target = "emailVerified", ignore = true)
+    @Mapping(target = "phoneVerified", ignore = true)
+    @Mapping(target = "verified", ignore = true)
     UserEntity toUserEntity(RegisterUserRequest registerUserRequestDTO);
 }

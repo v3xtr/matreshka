@@ -2,80 +2,80 @@ package com.matreshka.authservice.application;
 
 import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.NotificationUseCase;
-import com.matreshka.authservice.internal.repo.RedisAuthCacheRepository;
+import com.matreshka.authservice.application.port.VerificationChannel;
+import com.matreshka.authservice.internal.components.VerificationCodeGenerator;
+import com.matreshka.authservice.internal.components.VerificationRateLimiter;
+import com.matreshka.authservice.internal.components.VerificationTargetLocator;
+import com.matreshka.authservice.internal.exceptions.BadRequestException;
+import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.JsonNode;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.Random;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
 public class NotificationService implements NotificationUseCase {
 
-    private static final String SMS_SEND_URL = "https://sms.ru/sms/send";
-
-    private final JavaMailSender mailSender;
-    private final RedisAuthCacheRepository authCacheRepository;
-    private final RestClient restClient = RestClient.create();
-
-    private final String fromEmail;
-    private final String smsApiId;
+    private final AuthCacheRepository authCacheRepository;
+    private final VerificationCodeGenerator codeGenerator;
+    private final VerificationRateLimiter rateLimiter;
+    private final VerificationTargetLocator targetLocator;
+    private final Map<VerificationType, VerificationChannel> channels;
 
     public NotificationService(
-            @Value("${spring.mail.username}") String fromEmail,
-            @Value("${sms.ru.api-id}") String smsApiId,
-            JavaMailSender mailSender,
-            RedisAuthCacheRepository authCacheRepository
+            AuthCacheRepository authCacheRepository,
+            VerificationCodeGenerator codeGenerator,
+            VerificationRateLimiter rateLimiter,
+            VerificationTargetLocator targetLocator,
+            List<VerificationChannel> channels
     ){
-        this.fromEmail = fromEmail;
-        this.smsApiId = smsApiId;
-        this.mailSender = mailSender;
         this.authCacheRepository = authCacheRepository;
+        this.codeGenerator = codeGenerator;
+        this.rateLimiter = rateLimiter;
+        this.targetLocator = targetLocator;
+        this.channels = channels.stream().collect(Collectors.toMap(VerificationChannel::type, Function.identity()));
     }
 
     @Override
     public void sendMail(String to) {
-        String code = String.format("%06d", new Random().nextInt(999999));
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromEmail);
-        message.setTo(to);
-        message.setSubject("Verification Code");
-        message.setText(code);
-
-        authCacheRepository.saveVerificationCode(to, code, VerificationType.EMAIL);
-
-        mailSender.send(message);
+        sendCode(to, VerificationType.EMAIL);
     }
 
     @Override
     public void sendSms(String to) {
-        String code = String.format("%06d", new Random().nextInt(999999));
-
-        JsonNode response = restClient.get()
-                .uri(SMS_SEND_URL
-                        + "?api_id=" + smsApiId
-                        + "&to=" + encode(to)
-                        + "&msg=" + encode(code)
-                        + "&json=1")
-                .retrieve()
-                .body(JsonNode.class);
-
-        if (response == null || !"OK".equals(response.path("status").asString())) {
-            log.error("Не удалось отправить SMS на {}: {}", to, response);
-            throw new RuntimeException("Не удалось отправить SMS: " + response);
-        }
-
-        authCacheRepository.saveVerificationCode(to, code, VerificationType.SMS);
+        sendCode(to, VerificationType.SMS);
     }
 
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    private void sendCode(String to, VerificationType type) {
+        String target = type.normalize(to);
+
+        rateLimiter.checkSendAllowed(target, type);
+
+        if (targetLocator.find(target, type).isEmpty()) {
+            log.warn("[AUTH-SERVICE] Запрошен код подтверждения для неизвестного адресата, тип: {}", type);
+            return;
+        }
+
+        String code = codeGenerator.generateCode();
+
+        channel(type).deliver(target, code);
+
+        authCacheRepository.saveVerificationCode(target, code, type);
+
+        log.info("[AUTH-SERVICE] Код подтверждения отправлен, тип: {}", type);
+    }
+
+    private VerificationChannel channel(VerificationType type) {
+        VerificationChannel channel = channels.get(type);
+
+        if (channel == null) {
+            throw new BadRequestException("Неподдерживаемый тип подтверждения: " + type);
+        }
+
+        return channel;
     }
 }

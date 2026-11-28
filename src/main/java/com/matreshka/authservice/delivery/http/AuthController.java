@@ -21,7 +21,7 @@ public class AuthController {
     private static final String ACCESS_COOKIE_NAME = "access_token";
     private static final String REFRESH_COOKIE_NAME = "refresh_token";
 
-    private static final int ACCESS_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+    private static final int ACCESS_COOKIE_MAX_AGE_SECONDS = 15 * 60;
     private static final int REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
     private final AuthUseCase authService;
@@ -66,19 +66,19 @@ public class AuthController {
 
     @PostMapping("/check-code")
     public ResponseEntity<Boolean> checkCode(@Valid @RequestBody CheckCodeRequest checkCodeDTO) {
-        return ResponseEntity.ok(verificationService.verifyCode(checkCodeDTO.userId(), checkCodeDTO.code(), checkCodeDTO.type()));
+        return ResponseEntity.ok(verificationService.verifyCode(checkCodeDTO.target(), checkCodeDTO.code(), checkCodeDTO.type()));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<Void> refreshAccessToken(
-            @CookieValue(name = ACCESS_COOKIE_NAME, required = false) String accessToken,
+            @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String refreshToken,
             HttpServletResponse response
     ) {
-        if (accessToken == null) {
+        if (refreshToken == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        String newAccessToken = authService.refreshAccessToken(accessToken);
+        String newAccessToken = authService.refreshAccessToken(refreshToken);
 
         response.addCookie(buildCookie(ACCESS_COOKIE_NAME, newAccessToken, ACCESS_COOKIE_MAX_AGE_SECONDS));
 

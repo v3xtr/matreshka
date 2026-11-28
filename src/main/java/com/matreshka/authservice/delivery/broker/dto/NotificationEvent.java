@@ -7,5 +7,10 @@ public record NotificationEvent(
         String receiverId,
         String message,
         LocalDateTime createdAt
-) {
+) implements BrokerEvent {
+
+    @Override
+    public String aggregateId() {
+        return receiverId;
+    }
 }

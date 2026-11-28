@@ -17,5 +17,16 @@ public record UserRegisteredEvent(
         String birthday,
         String gender,
         String source
-) {
+) implements BrokerEvent {
+
+    private static final String EMAIL_SOURCE = "EMAIL";
+
+    public static UserRegisteredEvent ofEmailRegistration(String id, String email, String name, String phone) {
+        return new UserRegisteredEvent(id, email, name, null, phone, null, null, null, EMAIL_SOURCE);
+    }
+
+    @Override
+    public String aggregateId() {
+        return id;
+    }
 }
