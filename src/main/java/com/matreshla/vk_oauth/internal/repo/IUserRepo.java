@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface IUserRepo extends JpaRepository<UserEntity, String> {
     Optional<UserEntity> findByEmail(String email);
+    Optional<UserEntity> findByVkId(String vkId);
 }

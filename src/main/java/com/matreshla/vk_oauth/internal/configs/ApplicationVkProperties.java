@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @Data
 @ConfigurationProperties(prefix = "vk.oauth")
-public class ApplicationVkPropeties {
+public class ApplicationVkProperties {
     private String clientId;
     private String clientSecret;
     private String redirectUri;

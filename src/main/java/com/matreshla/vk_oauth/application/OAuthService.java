@@ -1,78 +1,126 @@
 package com.matreshla.vk_oauth.application;
 
+import tools.jackson.databind.JsonNode;
 import com.matreshla.vk_oauth.application.port.IOAuthService;
 import com.matreshla.vk_oauth.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshla.vk_oauth.delivery.http.dto.CombinedUserResponseDTO;
 import com.matreshla.vk_oauth.delivery.http.dto.UserResponseDTO;
 import com.matreshla.vk_oauth.internal.components.IdGenerator;
 import com.matreshla.vk_oauth.internal.components.JWTBuilder;
-import com.matreshla.vk_oauth.internal.configs.ApplicationVkPropeties;
+import com.matreshla.vk_oauth.internal.components.PkceGenerator;
+import com.matreshla.vk_oauth.internal.configs.ApplicationVkProperties;
 import com.matreshla.vk_oauth.internal.infrastructure.mapper.IUserMapper;
 import com.matreshla.vk_oauth.internal.infrastructure.model.UserModel;
+import com.matreshla.vk_oauth.internal.infrastructure.persistence.OutboxEventEntity;
 import com.matreshla.vk_oauth.internal.infrastructure.persistence.UserEntity;
 import com.matreshla.vk_oauth.internal.repo.IUserRepo;
+import com.matreshla.vk_oauth.internal.repo.OutboxEventRepository;
 import com.matreshla.vk_oauth.internal.repo.port.ITokenCacheRepo;
-import com.vk.api.sdk.client.VkApiClient;
-import com.vk.api.sdk.client.actors.UserActor;
-import com.vk.api.sdk.httpclient.HttpTransportClient;
-import com.vk.api.sdk.objects.UserAuthResponse;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.ObjectMapper;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class OAuthService implements IOAuthService {
 
+    private static final String AUTHORIZE_URL = "https://id.vk.ru/authorize";
+    private static final String TOKEN_URL = "https://id.vk.ru/oauth2/auth";
+    private static final String USER_INFO_URL = "https://id.vk.ru/oauth2/user_info";
+    private static final String USERS_GET_URL = "https://api.vk.com/method/users.get";
+    private static final String VK_API_VERSION = "5.199";
+    private static final Duration VERIFIER_TTL = Duration.ofMinutes(5);
+    private static final String VERIFIER_CACHE_PREFIX = "vk:pkce:";
+
     private final IUserRepo userRepo;
-    private final ApplicationVkPropeties applicationProperties;
+    private final ApplicationVkProperties applicationProperties;
     private final IUserMapper userMapper;
-    private final VkApiClient vk = new VkApiClient(new HttpTransportClient());
     private final IdGenerator idGenerator;
     private final JWTBuilder jwtBuilder;
     private final ITokenCacheRepo tokenCacheRepo;
+    private final PkceGenerator pkceGenerator;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
+    private final RestClient restClient = RestClient.create();
 
     @Override
     public String formUrl() {
-        return "https://oauth.vk.com/authorize?client_id=" + applicationProperties.getClientId()
-                + "&display=page"
-                + "&redirect_uri=" + applicationProperties.getRedirectUri()
-                + "&scope=email"
+        String state = UUID.randomUUID().toString();
+        PkceGenerator.PkcePair pkce = pkceGenerator.generate();
+        tokenCacheRepo.save(VERIFIER_CACHE_PREFIX + state, pkce.verifier(), VERIFIER_TTL);
+
+        return AUTHORIZE_URL
+                + "?client_id=" + applicationProperties.getClientId()
+                + "&redirect_uri=" + encode(applicationProperties.getRedirectUri())
                 + "&response_type=code"
-                + "&v=5.199";
+                + "&scope=" + encode("email phone")
+                + "&state=" + state
+                + "&code_challenge=" + pkce.challenge()
+                + "&code_challenge_method=S256";
     }
 
     @Override
-    public CombinedUserResponseDTO authanticate(String code) {
+    @Transactional
+    public CombinedUserResponseDTO authanticate(String code, String deviceId, String state) {
         try {
+            String codeVerifier = tokenCacheRepo.getAndRemove(VERIFIER_CACHE_PREFIX + state)
+                    .orElseThrow(() -> new IllegalStateException("code_verifier не найден или истёк для state=" + state));
 
-            int clientId = Integer.parseInt(applicationProperties.getClientId());
+            JsonNode tokenResponse = exchangeCode(code, deviceId, state, codeVerifier);
+            String accessToken = tokenResponse.path("access_token").asText(null);
+            if (accessToken == null) {
+                throw new IllegalStateException("VK ID не вернул access_token: " + tokenResponse);
+            }
 
-            UserAuthResponse authResponse = vk.oAuth()
-                    .userAuthorizationCodeFlow(clientId, applicationProperties.getClientSecret(), applicationProperties.getRedirectUri(), code).execute();
+            JsonNode profile = fetchUserInfo(accessToken);
+            log.info("VK ID user_info raw response: {}", profile);
+            JsonNode userNode = profile.has("user") ? profile.get("user") : profile;
 
-            UserActor userActor = new UserActor(authResponse.getUserId().longValue(), authResponse.getAccessToken());
-            var userProfiles = vk.users().get(userActor).userIds(String.valueOf(authResponse.getUserId())).execute();
-            var vkProfile = userProfiles.getFirst();
+            String vkId = userNode.path("user_id").asText(null);
+            if (vkId == null) {
+                throw new IllegalStateException("VK ID не вернул user_id в user_info: " + profile);
+            }
+            String email = userNode.path("email").asText(null);
+            String firstName = userNode.path("first_name").asText(null);
+            String lastName = userNode.path("last_name").asText(null);
+            String phone = userNode.path("phone").asText(null);
+            String avatar = userNode.path("avatar").asText(null);
+            String birthday = userNode.path("birthday").asText(null);
+            String gender = switch (userNode.path("sex").asInt(0)) {
+                case 1 -> "female";
+                case 2 -> "male";
+                default -> null;
+            };
+            String city = fetchCity(accessToken);
 
-            return userRepo.findByEmail(vkProfile.getEmail())
+            return userRepo.findByVkId(vkId)
                     .map(existingUser -> {
-                        log.info("User found: {}", existingUser.getEmail());
+                        log.info("User found: {}", existingUser.getVkId());
                         Map<String, String> tokens = jwtBuilder.generateTokens(existingUser.getId());
                         tokenCacheRepo.saveToken(existingUser.getId(), tokens.get("accessToken"));
 
-                        return new CombinedUserResponseDTO(
-                                new UserResponseDTO(tokens.get("accessToken"), existingUser.getEmail(), existingUser.getFirstName(), existingUser.getPhone()),
-                                null
-                        );
+                        UserResponseDTO dto = new UserResponseDTO(existingUser.getId(), existingUser.getFirstName(), existingUser.getPhone(), existingUser.getEmail());
+
+                        return new CombinedUserResponseDTO(dto, tokens.get("accessToken"), tokens.get("refreshToken"));
                     })
                     .orElseGet(() -> {
-                        log.info("Creating new user: {}", vkProfile.getEmail());
+                        log.info("Creating new user with vkId: {}", vkId);
                         String userId = idGenerator.generateId();
-                        UserModel userModel = new UserModel(userId, vkProfile.getFirstName(), vkProfile.getEmail(), vkProfile.getMobilePhone());
+                        UserModel userModel = new UserModel(userId, firstName, lastName, email, phone, vkId, avatar, birthday, gender, city);
 
                         UserEntity userEntity = userMapper.toEntity(userModel);
                         UserEntity savedUser = userRepo.save(userEntity);
@@ -81,14 +129,87 @@ public class OAuthService implements IOAuthService {
                         tokenCacheRepo.saveToken(savedUser.getId(), tokens.get("accessToken"));
 
                         UserRegisteredEvent event = userMapper.toEvent(userModel);
-                        UserResponseDTO dto = new UserResponseDTO(tokens.get("accessToken"), savedUser.getEmail(), savedUser.getFirstName(), savedUser.getPhone());
+                        saveOutboxEvent(savedUser.getId(), event);
 
-                        return new CombinedUserResponseDTO(dto, event);
+                        UserResponseDTO dto = new UserResponseDTO(savedUser.getId(), savedUser.getFirstName(), savedUser.getPhone(), savedUser.getEmail());
+
+                        return new CombinedUserResponseDTO(dto, tokens.get("accessToken"), tokens.get("refreshToken"));
                     });
 
         } catch (Exception e) {
             log.error("Auth error", e);
             throw new RuntimeException("Ошибка аутентификации через VK", e);
         }
+    }
+
+    private void saveOutboxEvent(String userId, UserRegisteredEvent event) {
+        String payload = objectMapper.writeValueAsString(event);
+
+        OutboxEventEntity outboxEvent = OutboxEventEntity.builder()
+                .aggregateId(userId)
+                .topic("user.created")
+                .payload(payload)
+                .isProcessed(false)
+                .build();
+
+        outboxEventRepository.save(outboxEvent);
+    }
+
+    private JsonNode exchangeCode(String code, String deviceId, String state, String codeVerifier) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("grant_type", "authorization_code");
+        body.add("code", code);
+        body.add("code_verifier", codeVerifier);
+        body.add("client_id", applicationProperties.getClientId());
+        body.add("device_id", deviceId);
+        body.add("redirect_uri", applicationProperties.getRedirectUri());
+        body.add("state", state);
+
+        return postForm(TOKEN_URL, body);
+    }
+
+    private String fetchCity(String accessToken) {
+        try {
+            JsonNode response = restClient.get()
+                    .uri(USERS_GET_URL + "?fields=city&v=" + VK_API_VERSION + "&access_token=" + encode(accessToken))
+                    .retrieve()
+                    .body(JsonNode.class);
+
+            if (response.has("error")) {
+                log.warn("VK API users.get вернул ошибку при получении города: {}", response.get("error"));
+                return null;
+            }
+
+            JsonNode cityNode = response.path("response").path(0).path("city").path("title");
+            return cityNode.isMissingNode() ? null : cityNode.asText(null);
+        } catch (Exception e) {
+            log.warn("Не удалось получить город из VK API: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private JsonNode fetchUserInfo(String accessToken) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("client_id", applicationProperties.getClientId());
+        body.add("access_token", accessToken);
+
+        return postForm(USER_INFO_URL, body);
+    }
+
+    private JsonNode postForm(String url, MultiValueMap<String, String> body) {
+        return restClient.post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(body)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> {
+                    String errorBody = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                    throw new IllegalStateException("VK ID вернул ошибку [" + res.getStatusCode() + "] от " + url + ": " + errorBody);
+                })
+                .body(JsonNode.class);
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

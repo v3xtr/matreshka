@@ -28,4 +28,7 @@ public class UserEntity {
 
     @Column(name = "email")
     private String email;
+
+    @Column(name = "vk_id")
+    private String vkId;
 }

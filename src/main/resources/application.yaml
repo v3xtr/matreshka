@@ -80,13 +80,19 @@ server:
     include-binding-errors: always
 
 jwt:
-  access:
-    secret: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
-  refresh:
-    secret: ${JWT_REFRESH_TOKEN_SECRET:placeholder}
+  access-secret: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
+  refresh-secret: ${JWT_REFRESH_TOKEN_SECRET:placeholder}
 
 vk:
   oauth:
     client-id: ${VK_OAUTH_CLIENT_ID:placeholder}
     client-secret: ${VK_OAUTH_CLIENT_SECRET:placeholder}
     redirect-uri: ${VK_OAUTH_REDIRECT_URI:placeholder}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    config-url: /api-docs/oauth/v3/api-docs/swagger-config
+    url: /api-docs/oauth/v3/api-docs

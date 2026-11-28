@@ -15,5 +15,6 @@ public interface IUserMapper {
 
     @Mapping(target = "name", source = "firstName")
     @Mapping(target = "id", source = "userId")
+    @Mapping(target = "source", constant = "VK")
     UserRegisteredEvent toEvent(UserModel userModel);
 }
