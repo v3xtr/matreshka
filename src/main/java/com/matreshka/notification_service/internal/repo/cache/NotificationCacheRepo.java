@@ -1,7 +1,7 @@
 package com.matreshka.notification_service.internal.repo.cache;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matreshka.notification_service.internal.models.NotificationEvent;
+import com.matreshka.notification_service.internal.models.ChatNotificationEvent;
 import com.matreshka.notification_service.internal.repo.cache.port.INotificationCacheRepo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +19,7 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
     private final RedisTemplate<String, String> redisTemplate;
     private final ObjectMapper objectMapper;
 
-    public void saveToCache(NotificationEvent notificationEvent){
+    public void saveToCache(ChatNotificationEvent notificationEvent){
         try{
             String jsonValue = objectMapper.writeValueAsString(notificationEvent);
             redisTemplate.opsForValue().set(notificationEvent.receiverId(), jsonValue);
@@ -29,7 +29,7 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
         }
     }
 
-    public List<NotificationEvent> popAll() {
+    public List<ChatNotificationEvent> popAll() {
         String key = "notifications_queue";
 
         Long size = redisTemplate.opsForList().size(key);
@@ -52,9 +52,9 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
                 .toList();
     }
 
-    private NotificationEvent deserialize(String json) {
+    private ChatNotificationEvent deserialize(String json) {
         try {
-            return objectMapper.readValue(json, NotificationEvent.class);
+            return objectMapper.readValue(json, ChatNotificationEvent.class);
         } catch (Exception e) {
             log.error("[NotificationCacheRepo deserialize]: Ошибка десериализации: {}", e.getMessage());
             return null;

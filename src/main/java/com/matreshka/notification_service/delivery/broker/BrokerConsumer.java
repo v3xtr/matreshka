@@ -2,7 +2,8 @@ package com.matreshka.notification_service.delivery.broker;
 
 import com.matreshka.notification_service.application.port.INotificationService;
 import com.matreshka.notification_service.delivery.broker.port.IBrokerConsumer;
-import com.matreshka.notification_service.internal.models.NotificationEvent;
+import com.matreshka.notification_service.internal.models.AuthNotificationEvent;
+import com.matreshka.notification_service.internal.models.ChatNotificationEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -14,14 +15,23 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 @Slf4j
 public class BrokerConsumer implements IBrokerConsumer {
+
     private final INotificationService notificationService;
 
     @Bean
-    public Consumer<NotificationEvent> consumeChatMessages() {
+    public Consumer<ChatNotificationEvent> consumeChatMessages() {
         return event -> {
             log.info("[Notification Service consumeChatMessages]: Received notification event: {}", event);
             notificationService.saveNotification(event);
             notificationService.sendPush(event.senderId(), event.receiverId(), event.message());
+        };
+    }
+
+    @Bean
+    public Consumer<AuthNotificationEvent> consumeAuthMessage(){
+        return event -> {
+            log.info("[Notification Service consumeAuthMessage]: Reveived notification event: {}", event);
+            notificationService.saveNotification(event);
         };
     }
 }

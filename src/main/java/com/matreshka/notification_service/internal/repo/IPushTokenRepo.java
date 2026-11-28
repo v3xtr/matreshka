@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface IPushTokenRepo extends JpaRepository<PushTokenEntity, UUID> {
 
     Optional<PushTokenEntity> findByUserId(String userId);
+
+    void deleteByUserId(String userId);
 }

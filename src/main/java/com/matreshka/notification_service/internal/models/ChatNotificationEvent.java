@@ -2,7 +2,7 @@ package com.matreshka.notification_service.internal.models;
 
 import java.time.LocalDateTime;
 
-public record NotificationEvent(
+public record ChatNotificationEvent(
         String id,
         String senderId,
         String receiverId,
