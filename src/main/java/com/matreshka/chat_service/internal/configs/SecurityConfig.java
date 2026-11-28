@@ -44,7 +44,10 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-resources/**",
                                 "/webjars/**",
-                                "/favicon.ico"
+                                "/favicon.ico",
+                                "/actuator/health",
+                                "/actuator/prometheus",
+                                "/actuator/metrics"
                         ).permitAll()
                         .requestMatchers("/api/chat/**").permitAll()
                         .requestMatchers("/chat-websocket/**").permitAll()
