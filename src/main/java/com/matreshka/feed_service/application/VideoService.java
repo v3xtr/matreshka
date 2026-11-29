@@ -142,7 +142,6 @@ public class VideoService implements IVideoService {
         boolean isViewInDB = videoRepo.hasViewed(UUID.fromString(videoId), userId);
 
         if (isViewInDB) {
-            videoCacheRepo.addView(videoId, userId);
             return;
         }
 

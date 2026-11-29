@@ -13,7 +13,7 @@ public class FeedAdvice {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<String> handleException(RuntimeException e){
-        log.error("Внутряняя Ошибка сервера: {}", (Object) e.getStackTrace());
+        log.error("Внутряняя Ошибка сервера", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Внутряняя Ошибка сервера");
     }
 

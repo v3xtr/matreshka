@@ -22,8 +22,7 @@ public class VideoCacheRepo implements IVideoCacheRepo {
     }
 
     public void addView(String videoId, String userId){
-        String key = "views:post:" + videoId + ":userId" + userId;
-        redisTemplate.opsForValue().increment(key);
+        redisTemplate.opsForValue().increment(viewKey(videoId, userId));
     }
 
     public long getDelta(String videoId){
@@ -43,10 +42,10 @@ public class VideoCacheRepo implements IVideoCacheRepo {
 
     @Override
     public boolean hasViewed(String videoId, String userId) {
-        String key = "video:view:" + videoId;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(viewKey(videoId, userId)));
+    }
 
-        return Boolean.TRUE.equals(
-                redisTemplate.opsForSet().isMember(key, userId)
-        );
+    private static String viewKey(String videoId, String userId) {
+        return "views:post:" + videoId + ":userId" + userId;
     }
 }
