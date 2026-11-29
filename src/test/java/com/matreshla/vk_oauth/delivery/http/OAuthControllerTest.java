@@ -71,6 +71,13 @@ class OAuthControllerTest {
     }
 
     @Test
+    void missingDeviceIdIsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/oauth/vk-authenticate").param("code", "code").param("state", "state"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
+    }
+
+    @Test
     void failuresAreMappedToInternalErrorWithoutLeakingTraceContext() throws Exception {
         when(oAuthService.authanticate("code", "device", "state")).thenThrow(new RuntimeException("boom"));
         MDC.put("traceId", "trace-1");
@@ -81,7 +88,7 @@ class OAuthControllerTest {
                         .param("device_id", "device")
                         .param("state", "state"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().string("Внутряняя ошибка сервера"))
+                .andExpect(content().string("Внутренняя ошибка сервера"))
                 .andExpect(content().string(not(containsString("trace-1"))))
                 .andExpect(content().string(not(containsString("span-1"))))
                 .andExpect(header().doesNotExist("traceparent"))

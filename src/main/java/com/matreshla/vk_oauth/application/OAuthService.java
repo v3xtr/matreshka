@@ -80,22 +80,22 @@ public class OAuthService implements IOAuthService {
     public CombinedUserResponseDTO authanticate(String code, String deviceId, String state) {
         try {
             String codeVerifier = tokenCacheRepo.getAndRemove(VERIFIER_CACHE_PREFIX + state)
-                    .orElseThrow(() -> new IllegalStateException("code_verifier не найден или истёк для state=" + state));
+                    .orElseThrow(() -> new IllegalStateException("code_verifier not found or expired for state=" + state));
 
             JsonNode tokenResponse = exchangeCode(code, deviceId, state, codeVerifier);
             String accessToken = tokenResponse.path("access_token").asText(null);
             if (accessToken == null) {
-                throw new IllegalStateException("VK ID не вернул access_token: " + tokenResponse);
+                throw new IllegalStateException("VK ID did not return access_token");
             }
 
             JsonNode profile = fetchUserInfo(accessToken);
-            log.info("VK ID user_info raw response: {}", profile);
             JsonNode userNode = profile.has("user") ? profile.get("user") : profile;
 
             String vkId = userNode.path("user_id").asText(null);
             if (vkId == null) {
-                throw new IllegalStateException("VK ID не вернул user_id в user_info: " + profile);
+                throw new IllegalStateException("VK ID did not return user_id in user_info");
             }
+            log.debug("VK ID user_info received for vkId: {}", vkId);
             String email = userNode.path("email").asText(null);
             String firstName = userNode.path("first_name").asText(null);
             String lastName = userNode.path("last_name").asText(null);
@@ -140,7 +140,7 @@ public class OAuthService implements IOAuthService {
 
         } catch (Exception e) {
             log.error("Auth error", e);
-            throw new RuntimeException("Ошибка аутентификации через VK", e);
+            throw new RuntimeException("VK authentication failed", e);
         }
     }
 
@@ -178,14 +178,15 @@ public class OAuthService implements IOAuthService {
                     .body(JsonNode.class);
 
             if (response.has("error")) {
-                log.warn("VK API users.get вернул ошибку при получении города: {}", response.get("error"));
+                log.warn("VK API users.get returned an error while fetching city: code={}, msg={}",
+                        response.path("error").path("error_code").asText(), response.path("error").path("error_msg").asText());
                 return null;
             }
 
             JsonNode cityNode = response.path("response").path(0).path("city").path("title");
             return cityNode.isMissingNode() ? null : cityNode.asText(null);
         } catch (Exception e) {
-            log.warn("Не удалось получить город из VK API: {}", e.getMessage());
+            log.warn("Failed to fetch city from VK API: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -205,8 +206,8 @@ public class OAuthService implements IOAuthService {
                 .body(body)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) -> {
-                    String errorBody = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
-                    throw new IllegalStateException("VK ID вернул ошибку [" + res.getStatusCode() + "] от " + url + ": " + errorBody);
+                    String error = objectMapper.readTree(res.getBody()).path("error").asText("unknown");
+                    throw new IllegalStateException("VK ID returned error [" + res.getStatusCode() + "] from " + url + ": " + error);
                 })
                 .body(JsonNode.class);
     }

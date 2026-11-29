@@ -77,9 +77,9 @@ spring:
 server:
   port: 8000
   error:
-    include-message: always
+    include-message: never
     include-stacktrace: never
-    include-binding-errors: always
+    include-binding-errors: never
 
 management:
   endpoints:

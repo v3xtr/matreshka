@@ -27,7 +27,7 @@ public class PkceGenerator {
             String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
             return new PkcePair(verifier, challenge);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 недоступен", e);
+            throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
 }

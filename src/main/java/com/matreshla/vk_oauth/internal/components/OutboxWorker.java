@@ -29,22 +29,22 @@ public class OutboxWorker {
 
         if (entities.isEmpty()) return;
 
-        log.info("Обработка {} событий из Outbox", entities.size());
+        log.info("Processing {} Outbox events", entities.size());
 
         for (OutboxEventEntity entity : entities) {
             try {
                 UserRegisteredEvent eventDto = objectMapper.readValue(entity.getPayload(), UserRegisteredEvent.class);
 
-                log.info("Отправка события {}", eventDto);
+                log.info("Sending event {}", entity.getId());
 
                 brokerProducer.produce(eventDto);
 
                 entity.setProcessed(true);
                 outboxEventRepository.save(entity);
 
-                log.info("Событие {} успешно отправлено", entity.getId());
+                log.info("Event {} sent", entity.getId());
             } catch (Exception e) {
-                log.error("Критическая ошибка при отправке события {}: {}", entity.getId(), e.getMessage());
+                log.error("Critical error while sending event {}: {}", entity.getId(), e.getMessage());
             }
         }
     }
