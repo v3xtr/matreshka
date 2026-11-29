@@ -140,6 +140,8 @@ public class ProfileService implements IProfileService {
             throw new ForbiddenException("Доступ запрещен");
         }
 
-        employeeMapper.toEntity(dto, existingEmployee);
+        if (isSet(dto.name())) existingEmployee.setName(dto.name().get());
+        if (isSet(dto.role())) existingEmployee.setRole(dto.role().get());
+        if (isSet(dto.position())) existingEmployee.setPosition(dto.position().get());
     }
 }

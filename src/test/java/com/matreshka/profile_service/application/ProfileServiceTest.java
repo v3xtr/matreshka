@@ -80,7 +80,7 @@ class ProfileServiceTest {
         when(userMapper.toEvent(user)).thenReturn(event);
         UserUpdateRequestDTO dto = new UserUpdateRequestDTO(
                 JsonNullable.of("New"), null, null, JsonNullable.of("desc"),
-                null, null, JsonNullable.of("company"), JsonNullable.of("new.png"), null);
+                JsonNullable.of("company"), JsonNullable.of("new.png"));
 
         UserUpdatedEvent result = profileService.updateProfile("u1", dto);
 
@@ -94,12 +94,31 @@ class ProfileServiceTest {
     }
 
     @Test
+    void updateProfileClearsExplicitlyNulledFields() {
+        UserEntity user = UserEntity.builder().id("u1").name("Old").city("Kazan").address("Street")
+                .description("desc").avatarUrl("a.png").build();
+        when(userRepository.findById("u1")).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        UserUpdateRequestDTO dto = new UserUpdateRequestDTO(
+                null, JsonNullable.of(null), JsonNullable.of(null), JsonNullable.of(null),
+                null, JsonNullable.of(null));
+
+        profileService.updateProfile("u1", dto);
+
+        assertThat(user.getName()).isEqualTo("Old");
+        assertThat(user.getAddress()).isNull();
+        assertThat(user.getCity()).isNull();
+        assertThat(user.getDescription()).isNull();
+        assertThat(user.getAvatarUrl()).isNull();
+    }
+
+    @Test
     void updateProfileIgnoresInvalidRole() {
         UserEntity user = UserEntity.builder().id("u1").role(ROLE.PRIVATE_PERSON).build();
         when(userRepository.findById("u1")).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         UserUpdateRequestDTO dto = new UserUpdateRequestDTO(
-                null, null, null, null, null, null, JsonNullable.of("admin"), null, null);
+                null, null, null, null, JsonNullable.of("admin"), null);
 
         profileService.updateProfile("u1", dto);
 
@@ -109,7 +128,7 @@ class ProfileServiceTest {
     @Test
     void updateProfileThrowsWhenUserMissing() {
         when(userRepository.findById("u1")).thenReturn(Optional.empty());
-        UserUpdateRequestDTO dto = new UserUpdateRequestDTO(null, null, null, null, null, null, null, null, null);
+        UserUpdateRequestDTO dto = new UserUpdateRequestDTO(null, null, null, null, null, null);
 
         assertThatThrownBy(() -> profileService.updateProfile("u1", dto)).isInstanceOf(EntityNotFoundException.class);
         verify(userRepository, never()).save(any());
@@ -195,21 +214,40 @@ class ProfileServiceTest {
     @Test
     void updateEmployeeAppliesChangesForOwner() {
         EmployeeEntity employee = employeeOwnedBy("u1");
-        EmployeeUpdateRequestDTO dto = new EmployeeUpdateRequestDTO("7", "Petr", ROLE.COMPANY, "lead");
+        EmployeeUpdateRequestDTO dto = new EmployeeUpdateRequestDTO("7",
+                JsonNullable.of("Petr"), JsonNullable.of(ROLE.COMPANY), JsonNullable.of("lead"));
         when(employeeRepo.findById(7L)).thenReturn(Optional.of(employee));
 
         profileService.updateEmployee("u1", dto);
 
-        verify(employeeMapper).toEntity(dto, employee);
+        assertThat(employee.getName()).isEqualTo("Petr");
+        assertThat(employee.getRole()).isEqualTo(ROLE.COMPANY);
+        assertThat(employee.getPosition()).isEqualTo("lead");
+    }
+
+    @Test
+    void updateEmployeeKeepsAbsentAndClearsNulledFields() {
+        EmployeeEntity employee = employeeOwnedBy("u1");
+        employee.setName("Petr");
+        employee.setRole(ROLE.COMPANY);
+        employee.setPosition("lead");
+        when(employeeRepo.findById(7L)).thenReturn(Optional.of(employee));
+
+        profileService.updateEmployee("u1", new EmployeeUpdateRequestDTO("7", null, null, JsonNullable.of(null)));
+
+        assertThat(employee.getName()).isEqualTo("Petr");
+        assertThat(employee.getRole()).isEqualTo(ROLE.COMPANY);
+        assertThat(employee.getPosition()).isNull();
     }
 
     @Test
     void updateEmployeeRejectsForeignEmployee() {
-        when(employeeRepo.findById(7L)).thenReturn(Optional.of(employeeOwnedBy("other")));
-        EmployeeUpdateRequestDTO dto = new EmployeeUpdateRequestDTO("7", "Petr", null, null);
+        EmployeeEntity employee = employeeOwnedBy("other");
+        when(employeeRepo.findById(7L)).thenReturn(Optional.of(employee));
+        EmployeeUpdateRequestDTO dto = new EmployeeUpdateRequestDTO("7", JsonNullable.of("Petr"), null, null);
 
         assertThatThrownBy(() -> profileService.updateEmployee("u1", dto)).isInstanceOf(ForbiddenException.class);
-        verify(employeeMapper, never()).toEntity(any(EmployeeUpdateRequestDTO.class), any());
+        assertThat(employee.getName()).isNull();
     }
 
     @Test
