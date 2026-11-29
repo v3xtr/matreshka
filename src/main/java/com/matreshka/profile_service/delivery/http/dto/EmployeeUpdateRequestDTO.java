@@ -6,7 +6,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 
 public record EmployeeUpdateRequestDTO(
-        @NotBlank String id,
+        @NotBlank(message = "Идентификатор сотрудника не может быть пустым") String id,
         JsonNullable<String> name,
         JsonNullable<ROLE> role,
         JsonNullable<String> position

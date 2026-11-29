@@ -6,6 +6,7 @@ import com.matreshka.profile_service.delivery.broker.dto.UserUpdatedEvent;
 import com.matreshka.profile_service.delivery.http.dto.*;
 import com.matreshka.profile_service.internal.configs.JsonNullable;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IEmployeeMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IReviewMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IUserMapper;
@@ -15,7 +16,6 @@ import com.matreshka.profile_service.internal.infrastructure.persistence.UserEnt
 import com.matreshka.profile_service.internal.repo.IEmployeeRepo;
 import com.matreshka.profile_service.internal.repo.IReviewRepo;
 import com.matreshka.profile_service.internal.repo.IUserRepo;
-import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +47,7 @@ public class ProfileService implements IProfileService {
     public UserUpdatedEvent updateProfile(String userId, UserUpdateRequestDTO dto) {
         log.info("DEBUG: Update request for userId: '{}', dto: {}", userId, dto);
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new EntityNotFoundException("Пользователь не найден"));
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
         if (isSet(dto.name())) user.setName(dto.name().get());
         if (isSet(dto.address())) user.setAddress(dto.address().get());
@@ -76,7 +76,7 @@ public class ProfileService implements IProfileService {
     @Override
     public UserResponseDTO getProfile(String targetUserId, String currentUserId) {
         UserEntity user = userRepository.findWithEmployeesById(targetUserId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
         boolean editable = Objects.equals(targetUserId, currentUserId);
 
@@ -111,7 +111,7 @@ public class ProfileService implements IProfileService {
     @Transactional
     public void updateUserAvatar(String avatarUrl, String userId) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
         userEntity.setAvatarUrl(avatarUrl);
 
@@ -121,7 +121,7 @@ public class ProfileService implements IProfileService {
     @Override
     public void addEmployee(String userId, EmployeeRequestDTO dto) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
 
         EmployeeEntity employee = employeeMapper.toEntity(dto);
 
@@ -134,10 +134,10 @@ public class ProfileService implements IProfileService {
     @Transactional
     public void updateEmployee(String userId, EmployeeUpdateRequestDTO dto) {
         EmployeeEntity existingEmployee = employeeRepo.findById(Long.parseLong(dto.id()))
-                .orElseThrow(() -> new EntityNotFoundException("Сотрудник не найден"));
+                .orElseThrow(() -> new NotFoundException("Сотрудник не найден"));
 
         if (!existingEmployee.getUserEntity().getId().equals(userId)) {
-            throw new ForbiddenException("Доступ запрещен");
+            throw new ForbiddenException("Доступ запрещён");
         }
 
         if (isSet(dto.name())) existingEmployee.setName(dto.name().get());

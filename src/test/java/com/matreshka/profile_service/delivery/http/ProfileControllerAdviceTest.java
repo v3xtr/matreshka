@@ -1,7 +1,9 @@
 package com.matreshka.profile_service.delivery.http;
 
 import com.matreshka.profile_service.delivery.http.dto.ErrorResponse;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ConflictException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import org.apache.coyote.BadRequestException;
 import org.junit.jupiter.api.AfterEach;
@@ -11,6 +13,7 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import java.lang.reflect.RecordComponent;
 
@@ -38,22 +41,37 @@ class ProfileControllerAdviceTest {
 
     @Test
     void badRequest() {
-        assertError(advice.handleBadRequestException(new BadRequestException("bad")), HttpStatus.BAD_REQUEST, "bad");
+        assertError(advice.handleBadRequestException(new BadRequestException("bad")), HttpStatus.BAD_REQUEST, "Некорректный запрос");
     }
 
     @Test
     void notFound() {
-        assertError(advice.handleNotFoundException(new EntityNotFoundException("missing")), HttpStatus.NOT_FOUND, "missing");
+        assertError(advice.handleNotFoundException(new NotFoundException("missing")), HttpStatus.NOT_FOUND, "missing");
+    }
+
+    @Test
+    void entityNotFoundHidesDetails() {
+        assertError(advice.handleEntityNotFoundException(new EntityNotFoundException("Unable to find User with id 1")), HttpStatus.NOT_FOUND, "Не найдено");
+    }
+
+    @Test
+    void conflict() {
+        assertError(advice.handleConflictException(new ConflictException("dup")), HttpStatus.CONFLICT, "dup");
     }
 
     @Test
     void accessDenied() {
-        assertError(advice.handleAccessDeniedException(new AccessDeniedException("denied")), HttpStatus.FORBIDDEN, "denied");
+        assertError(advice.handleAccessDeniedException(new AccessDeniedException("Access Denied")), HttpStatus.FORBIDDEN, "Доступ запрещён");
     }
 
     @Test
     void runtime() {
-        assertError(advice.handleRuntimeException(new IllegalStateException("boom")), HttpStatus.INTERNAL_SERVER_ERROR, "boom");
+        assertError(advice.handleException(new IllegalStateException("boom")), HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера");
+    }
+
+    @Test
+    void frameworkExceptionKeepsStatusWithGenericMessage() {
+        assertError(advice.handleException(new HttpRequestMethodNotSupportedException("DELETE")), HttpStatus.METHOD_NOT_ALLOWED, "Метод не поддерживается");
     }
 
     @Test

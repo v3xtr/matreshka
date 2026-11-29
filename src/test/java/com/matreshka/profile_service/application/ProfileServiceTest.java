@@ -9,6 +9,7 @@ import com.matreshka.profile_service.delivery.http.dto.UserResponseDTO;
 import com.matreshka.profile_service.delivery.http.dto.UserUpdateRequestDTO;
 import com.matreshka.profile_service.internal.configs.JsonNullable;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IEmployeeMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IReviewMapper;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IUserMapper;
@@ -19,7 +20,6 @@ import com.matreshka.profile_service.internal.infrastructure.persistence.UserEnt
 import com.matreshka.profile_service.internal.repo.IEmployeeRepo;
 import com.matreshka.profile_service.internal.repo.IReviewRepo;
 import com.matreshka.profile_service.internal.repo.IUserRepo;
-import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -130,7 +130,7 @@ class ProfileServiceTest {
         when(userRepository.findById("u1")).thenReturn(Optional.empty());
         UserUpdateRequestDTO dto = new UserUpdateRequestDTO(null, null, null, null, null, null);
 
-        assertThatThrownBy(() -> profileService.updateProfile("u1", dto)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> profileService.updateProfile("u1", dto)).isInstanceOf(NotFoundException.class);
         verify(userRepository, never()).save(any());
     }
 
@@ -175,7 +175,7 @@ class ProfileServiceTest {
     void getProfileThrowsWhenUserMissing() {
         when(userRepository.findWithEmployeesById("u1")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> profileService.getProfile("u1", null)).isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> profileService.getProfile("u1", null)).isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -207,7 +207,7 @@ class ProfileServiceTest {
         when(userRepository.findById("u1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.addEmployee("u1", new EmployeeRequestDTO("P", null, null)))
-                .isInstanceOf(EntityNotFoundException.class);
+                .isInstanceOf(NotFoundException.class);
         verify(employeeRepo, never()).save(any());
     }
 
@@ -255,7 +255,7 @@ class ProfileServiceTest {
         when(employeeRepo.findById(7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.updateEmployee("u1", new EmployeeUpdateRequestDTO("7", null, null, null)))
-                .isInstanceOf(EntityNotFoundException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     private static EmployeeEntity employeeOwnedBy(String userId) {
