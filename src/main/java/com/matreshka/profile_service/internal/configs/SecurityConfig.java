@@ -2,8 +2,10 @@ package com.matreshka.profile_service.internal.configs;
 
 import com.matreshka.profile_service.internal.middlewares.AuthFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -43,9 +45,16 @@ public class SecurityConfig {
                                 "/actuator/prometheus",
                                 "/actuator/metrics"
                         ).permitAll()
-                        .requestMatchers("/api/profile/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/profile/**").permitAll()
                         .anyRequest().authenticated()
                 ).build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<AuthFilter> authFilterServletRegistration() {
+        FilterRegistrationBean<AuthFilter> registration = new FilterRegistrationBean<>(authFilter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     private CorsConfigurationSource corsConfigurationSource() {

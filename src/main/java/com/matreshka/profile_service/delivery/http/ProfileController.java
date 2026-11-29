@@ -25,7 +25,6 @@ public class ProfileController {
             @PathVariable String userId,
             @AuthenticationPrincipal String currentUserId
     ) {
-        profileService.getProfile(userId, currentUserId);
         return ResponseEntity.status(HttpStatus.OK).body(profileService.getProfile(userId, currentUserId));
     }
 

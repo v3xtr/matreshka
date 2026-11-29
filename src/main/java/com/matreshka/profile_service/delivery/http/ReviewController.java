@@ -21,8 +21,11 @@ public class ReviewController {
     private final IReviewService reviewService;
 
     @PostMapping
-    public ResponseEntity<Void> createReview(@RequestBody @Valid ReviewRequestDTO dto) {
-        reviewService.createReview(dto);
+    public ResponseEntity<Void> createReview(
+            @RequestBody @Valid ReviewRequestDTO dto,
+            @AuthenticationPrincipal String authorId
+    ) {
+        reviewService.createReview(new ReviewRequestDTO(dto.targetUserId(), authorId, dto.ratingValue(), dto.comment()));
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
