@@ -1,7 +1,10 @@
 package com.matreshka.video_converter_worker.internal.configs;
 
+import io.micrometer.context.ContextExecutorService;
+import io.micrometer.context.ContextSnapshotFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.support.ContextPropagatingTaskDecorator;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
@@ -18,12 +21,13 @@ public class ThreadConfig {
         executor.setMaxPoolSize(cores);
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("VideoCPU-");
+        executor.setTaskDecorator(new ContextPropagatingTaskDecorator());
         executor.initialize();
         return executor;
     }
 
     @Bean(name = "ioExecutor")
     public Executor ioExecutor() {
-        return Executors.newVirtualThreadPerTaskExecutor();
+        return ContextExecutorService.wrap(Executors.newVirtualThreadPerTaskExecutor(), ContextSnapshotFactory.builder().build());
     }
 }

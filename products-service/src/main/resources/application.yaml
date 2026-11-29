@@ -72,9 +72,12 @@ spring:
         consumeMediaDelete-in-0:
           destination: media.deleted
           group: products-service-media-delete-group
+        advertNotification-out-0:
+          destination: auth-notifications-topic
       kafka:
         binder:
           brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}
+          enable-observation: true
         bindings:
           consumeUserCreated-in-0:
             consumer:
@@ -136,8 +139,19 @@ management:
     metrics:
       export:
         enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      consume: w3c,b3
+      produce: w3c
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
   level:
     root: INFO
     org.springframework.data.elasticsearch: DEBUG

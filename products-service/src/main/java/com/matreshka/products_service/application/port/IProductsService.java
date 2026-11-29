@@ -17,7 +17,7 @@ public interface IProductsService {
 
     AdvertUpdateRequestDTO update(AdvertUpdateRequestDTO advertRequestDTO, String userId);
 
-    String delete(UUID id, String s3Key) throws IOException;
+    void delete(UUID id, String userId);
 
     void addFavorite(String userId, UUID advertId);
 

@@ -1,0 +1,108 @@
+package com.matreshka.products_service.delivery.http;
+
+import com.matreshka.products_service.application.port.IProductsService;
+import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ProductsControllerTest {
+
+    private final IProductsService productsService = mock(IProductsService.class);
+    private final UUID id = UUID.randomUUID();
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(new ProductsController(productsService))
+                .setControllerAdvice(new ProductsControllerAdvice())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user-1", null, List.of()));
+        MDC.put("traceId", "trace-123");
+        MDC.put("spanId", "span-456");
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+        MDC.clear();
+    }
+
+    @Test
+    void deletePassesAuthenticatedUserAsOwner() throws Exception {
+        mvc.perform(delete("/api/adverts/{id}", id)).andExpect(status().isOk());
+
+        verify(productsService).delete(id, "user-1");
+    }
+
+    @Test
+    void forbiddenDeleteReturns403WithoutTraceContext() throws Exception {
+        doThrow(new ForbiddenException("нет прав")).when(productsService).delete(id, "user-1");
+
+        mvc.perform(delete("/api/adverts/{id}", id))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("нет прав"))
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(jsonPath("$.spanId").doesNotExist())
+                .andExpect(header().doesNotExist("X-Trace-Id"))
+                .andExpect(header().doesNotExist("traceparent"));
+    }
+
+    @Test
+    void elasticFailureOnDeleteReturns500WithoutTraceContext() throws Exception {
+        doThrow(new UncheckedIOException(new IOException("es down"))).when(productsService).delete(id, "user-1");
+
+        mvc.perform(delete("/api/adverts/{id}", id))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(jsonPath("$.spanId").doesNotExist())
+                .andExpect(header().doesNotExist("X-Trace-Id"))
+                .andExpect(header().doesNotExist("traceparent"));
+    }
+
+    @Test
+    void searchIoFailureReturnsErrorWithoutTraceContext() throws Exception {
+        when(productsService.search(any())).thenThrow(new IOException("boom"));
+
+        mvc.perform(post("/api/adverts/search").contentType(MediaType.APPLICATION_JSON).content("{\"take\":10}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(jsonPath("$.spanId").doesNotExist())
+                .andExpect(header().doesNotExist("X-Trace-Id"))
+                .andExpect(header().doesNotExist("traceparent"));
+    }
+
+    @Test
+    void validationFailureReturnsFieldErrorsWithoutTraceContext() throws Exception {
+        mvc.perform(post("/api/adverts").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.category").value("Категория обязательна"))
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(jsonPath("$.spanId").doesNotExist())
+                .andExpect(header().doesNotExist("X-Trace-Id"))
+                .andExpect(header().doesNotExist("traceparent"));
+        verifyNoInteractions(productsService);
+    }
+}

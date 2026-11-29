@@ -8,6 +8,8 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import co.elastic.clients.transport.TransportException;
 import com.matreshka.products_service.application.port.IProductsService;
+import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
+import com.matreshka.products_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.products_service.delivery.http.dto.*;
 import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
@@ -29,6 +31,8 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -48,6 +52,7 @@ public class ProductsService implements IProductsService {
     private final ElasticsearchClient elasticsearchClient;
     private final IAdvertSearchRepo advertSearchRepo;
     private final IMediaRepo mediaRepo;
+    private final IBrokerProducer brokerProducer;
 
     @Override
     @Transactional
@@ -74,6 +79,18 @@ public class ProductsService implements IProductsService {
             AdvertDocument advertDocument = advertEntityMapper.toDocument(savedAdvert);
 
             advertSearchRepo.save(advertDocument);
+            savedAdvert.setIsInElastic(true);
+
+            try {
+                brokerProducer.publishAdvertNotification(new AdvertNotificationEvent(
+                        UUID.randomUUID().toString(),
+                        savedAdvert.getUserId(),
+                        "Ваше объявление \"" + savedAdvert.getTitle() + "\" прошло проверку и опубликовано",
+                        LocalDateTime.now()
+                ));
+            } catch (Exception e) {
+                log.error("Не удалось отправить уведомление о публикации объявления {}", savedAdvert.getId(), e);
+            }
 
         } catch (NotFoundException e) {
             log.error("Товар не найден", e);
@@ -116,6 +133,7 @@ public class ProductsService implements IProductsService {
         AdvertDocument advertDocument = advertEntityMapper.toDocument(existing);
         advertRepo.save(existing);
         advertSearchRepo.save(advertDocument);
+        existing.setIsInElastic(true);
 
         return advertEntityMapper.toUpdateRequestDTO(existing);
     }
@@ -225,18 +243,25 @@ public class ProductsService implements IProductsService {
     }
 
     @Override
-    public String delete(UUID id, String s3Key) throws IOException {
+    @Transactional
+    public void delete(UUID id, String userId) {
+        AdvertEntity advert = advertRepo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Объявление не найдено"));
+
+        if (!advert.getUserId().equals(userId)) {
+            throw new ForbiddenException("У тебя нет прав на данное действие");
+        }
+
+        advertRepo.delete(advert);
+        advertRepo.flush();
+
         try {
             elasticsearchClient.delete(d -> d
                     .index("adverts")
                     .id(id.toString())
             );
-
-            advertRepo.deleteById(id);
-            return s3Key;
         } catch (IOException e) {
-            log.error(e.getMessage());
-            throw new IOException("Не удалось удалить объявление попробуйте снова");
+            throw new UncheckedIOException("Не удалось удалить объявление из поиска", e);
         }
     }
 

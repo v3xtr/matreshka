@@ -18,6 +18,7 @@ public class OutboxEventEntity {
     @Column(name = "aggregate_id")
     private String aggregateId;
 
+    @Column(columnDefinition = "TEXT")
     private String payload;
 
     private String topic;

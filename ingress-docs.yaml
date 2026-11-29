@@ -6,8 +6,7 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: traefik
     traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
-    # Убедись, что middleware "strip-global-prefix" реально существует
-    traefik.ingress.kubernetes.io/router.middlewares: default-strip-global-prefix@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: default-strip-docs-prefix@kubernetescrd
 spec:
   rules:
     - http:

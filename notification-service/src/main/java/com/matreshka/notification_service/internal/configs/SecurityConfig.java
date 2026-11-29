@@ -35,7 +35,10 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/webjars/**",
-                                "/favicon.ico"
+                                "/favicon.ico",
+                                "/actuator/health",
+                                "/actuator/prometheus",
+                                "/actuator/metrics"
                         ).permitAll()
                         .anyRequest().authenticated()
                 ).build();

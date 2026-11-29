@@ -253,6 +253,10 @@ public class AdvertEntity {
     @Builder.Default
     private Boolean isInElastic = false;
 
+    @Column(name = "is_archived", nullable = false)
+    @Builder.Default
+    private Boolean isArchived = false;
+
     @Column(name = "user_id", nullable = false)
     private String userId;
 

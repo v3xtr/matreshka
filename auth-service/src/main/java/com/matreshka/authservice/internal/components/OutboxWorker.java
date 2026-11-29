@@ -1,9 +1,11 @@
 package com.matreshka.authservice.internal.components;
 
-import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
-import com.matreshka.authservice.delivery.broker.port.UserEventPublisher;
+import com.matreshka.authservice.delivery.broker.OutboxTopic;
+import com.matreshka.authservice.delivery.broker.dto.BrokerEvent;
+import com.matreshka.authservice.delivery.broker.port.BrokerEventPublisher;
 import com.matreshka.authservice.internal.infrastructure.persistence.OutboxEventEntity;
 import com.matreshka.authservice.internal.repo.OutboxEventRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,10 +20,11 @@ import java.util.List;
 public class OutboxWorker {
 
     private final OutboxEventRepository outboxEventRepository;
-    private final UserEventPublisher brokerProducer;
+    private final BrokerEventPublisher brokerProducer;
     private final ObjectMapper objectMapper;
 
     @Scheduled(fixedRate = 3000)
+    @Transactional
     public void processOutboxEntities() {
         List<OutboxEventEntity> entities = outboxEventRepository.findPending();
 
@@ -31,18 +34,18 @@ public class OutboxWorker {
 
         for (OutboxEventEntity entity : entities) {
             try {
-                UserRegisteredEvent eventDto = objectMapper.readValue(entity.getPayload(), UserRegisteredEvent.class);
+                OutboxTopic outboxTopic = OutboxTopic.byTopic(entity.getTopic());
 
-                log.info("Отправка события {}", eventDto);
+                BrokerEvent event = objectMapper.readValue(entity.getPayload(), outboxTopic.payloadType());
 
-                brokerProducer.produce(eventDto);
+                brokerProducer.produce(event);
 
                 entity.setProcessed(true);
                 outboxEventRepository.save(entity);
 
-                log.info("Событие {} успешно отправлено", entity.getId());
+                log.info("Событие {} успешно отправлено в топик {}", entity.getId(), outboxTopic.topic());
             } catch (Exception e) {
-                log.error("Критическая ошибка при отправке события {}: {}", entity.getId(), e.getMessage());
+                log.error("Критическая ошибка при отправке события {}: ", entity.getId(), e);
             }
         }
     }

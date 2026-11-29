@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,5 +27,12 @@ public interface IAdvertRepo extends JpaRepository<AdvertEntity, UUID> {
     @Modifying
     @Query(value = "UPDATE adverts SET is_in_elastic = true WHERE id IN :ids", nativeQuery = true)
     void markAsSynced(@Param("ids") List<UUID> ids);
+
+    @Query(value = "SELECT * FROM adverts WHERE is_archived = false AND created_at < :cutoff FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    List<AdvertEntity> findExpiredAdverts(@Param("cutoff") LocalDateTime cutoff);
+
+    @Modifying
+    @Query(value = "UPDATE adverts SET is_archived = true WHERE id IN :ids", nativeQuery = true)
+    void markAsArchived(@Param("ids") List<UUID> ids);
 
 }

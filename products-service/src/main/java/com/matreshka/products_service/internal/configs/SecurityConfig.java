@@ -4,6 +4,7 @@ import com.matreshka.products_service.internal.filter.AuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -39,9 +40,14 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-resources/**",
                                 "/webjars/**",
-                                "/favicon.ico"
+                                "/favicon.ico",
+                                "/actuator/health",
+                                "/actuator/prometheus",
+                                "/actuator/metrics"
                         ).permitAll()
                         .requestMatchers("/api/adverts/search").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/adverts/my", "/api/adverts/favorites").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/adverts/{id}").permitAll()
                         .anyRequest().authenticated()
                 ).build();
     }

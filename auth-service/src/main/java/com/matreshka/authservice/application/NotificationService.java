@@ -1,36 +1,81 @@
 package com.matreshka.authservice.application;
 
+import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.NotificationUseCase;
-import com.matreshka.authservice.internal.repo.RedisAuthCacheRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.matreshka.authservice.application.port.VerificationChannel;
+import com.matreshka.authservice.internal.components.VerificationCodeGenerator;
+import com.matreshka.authservice.internal.components.VerificationRateLimiter;
+import com.matreshka.authservice.internal.components.VerificationTargetLocator;
+import com.matreshka.authservice.internal.exceptions.BadRequestException;
+import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Random;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
+@Slf4j
 public class NotificationService implements NotificationUseCase {
 
-    private final JavaMailSender mailSender;
-    private final RedisAuthCacheRepository authCacheRepository;
+    private final AuthCacheRepository authCacheRepository;
+    private final VerificationCodeGenerator codeGenerator;
+    private final VerificationRateLimiter rateLimiter;
+    private final VerificationTargetLocator targetLocator;
+    private final Map<VerificationType, VerificationChannel> channels;
 
-    @Value("${spring.mail.username}")
-    private String fromEmail;
+    public NotificationService(
+            AuthCacheRepository authCacheRepository,
+            VerificationCodeGenerator codeGenerator,
+            VerificationRateLimiter rateLimiter,
+            VerificationTargetLocator targetLocator,
+            List<VerificationChannel> channels
+    ){
+        this.authCacheRepository = authCacheRepository;
+        this.codeGenerator = codeGenerator;
+        this.rateLimiter = rateLimiter;
+        this.targetLocator = targetLocator;
+        this.channels = channels.stream().collect(Collectors.toMap(VerificationChannel::type, Function.identity()));
+    }
 
     @Override
     public void sendMail(String to) {
-        String code = String.format("%06d", new Random().nextInt(999999));
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromEmail);
-        message.setTo(to);
-        message.setSubject("Verification Code");
-        message.setText(code);
+        sendCode(to, VerificationType.EMAIL);
+    }
 
-        authCacheRepository.saveVerificationCode(to, code);
+    @Override
+    public void sendSms(String to) {
+        sendCode(to, VerificationType.SMS);
+    }
 
-        mailSender.send(message);
+    private void sendCode(String to, VerificationType type) {
+        String target = type.normalize(to);
+
+        rateLimiter.checkSendAllowed(target, type);
+
+        if (targetLocator.find(target, type).isEmpty()) {
+            log.warn("[AUTH-SERVICE] Запрошен код подтверждения для неизвестного адресата, тип: {}", type);
+            return;
+        }
+
+        VerificationChannel channel = channel(type);
+        String code = codeGenerator.generateCode();
+
+        authCacheRepository.saveVerificationCode(target, code, type);
+        channel.deliver(target, code);
+
+        log.info("[AUTH-SERVICE] Код подтверждения отправлен, тип: {}", type);
+    }
+
+    private VerificationChannel channel(VerificationType type) {
+        VerificationChannel channel = channels.get(type);
+
+        if (channel == null) {
+            throw new BadRequestException("Неподдерживаемый тип подтверждения: " + type);
+        }
+
+        return channel;
     }
 }

@@ -1,5 +1,6 @@
 package com.matreshka.products_service.internal.configs;
 
+import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.persistence.AdvertEntity;
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IAdvertEntityMapper;
 import com.matreshka.products_service.internal.repo.IAdvertRepo;
@@ -38,7 +39,7 @@ public class ElasticSyncWorker {
                     .map(AdvertEntity::getId)
                     .toList();
 
-            var documents = entities.stream()
+            List<AdvertDocument> documents = entities.stream()
                     .map(mapper::toDocument)
                     .toList();
 

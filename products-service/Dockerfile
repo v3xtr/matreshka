@@ -2,11 +2,10 @@ FROM eclipse-temurin:21-jre-jammy
 
 WORKDIR /app
 
-RUN groupadd -g 1001 productsgroup && \
-    useradd -u 1001 -g productsgroup -m -s /bin/false productsuser
+RUN groupadd --system --gid 1001 appuser && useradd --system --uid 1001 --gid appuser --no-create-home appuser
 
-COPY --chown=productsuser:productsgroup build/libs/*.jar app.jar
+COPY --chown=appuser:appuser build/libs/*.jar app.jar
 
-USER productsuser
+USER appuser
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

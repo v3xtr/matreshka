@@ -43,8 +43,20 @@ public class VideoProcessor implements IVideoProcessor {
         log.info("Запуск пайплайна для видео: {}", event.videoId());
 
         CompletableFuture.supplyAsync(() -> s3.download(event.url()), ioExecutor)
-                .thenApplyAsync(videoConverter::convert, cpuExecutor)
-                .thenApplyAsync(s3::upload, ioExecutor)
+                .thenApplyAsync(input -> {
+                    try {
+                        return videoConverter.convert(input);
+                    } finally {
+                        input.delete();
+                    }
+                }, cpuExecutor)
+                .thenApplyAsync(output -> {
+                    try {
+                        return s3.upload(output);
+                    } finally {
+                        output.delete();
+                    }
+                }, ioExecutor)
                 .thenAccept(url -> {
                     brokerProducer.sendSuccess(event.videoId(), url, event.advertId());
                     log.info("Успех! Результат: {}", url);

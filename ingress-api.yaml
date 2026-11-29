@@ -22,7 +22,7 @@ spec:
           - path: /api/chat
             pathType: Prefix
             backend: { service: { name: chat-service, port: { number: 8003 } } }
-          - path: /api/advert
+          - path: /api/adverts
             pathType: Prefix
             backend: { service: { name: products-service, port: { number: 8005 } } }
           - path: /api/feed
@@ -31,9 +31,6 @@ spec:
           - path: /api/notifications
             pathType: Prefix
             backend: { service: { name: notifications-service, port: { number: 8010 } } }
-          - path: /api/chat
-            pathType: Prefix
-            backend: { service: { name: chat-service, port: { number: 8003 } } }
           - path: /chat-websocket
             pathType: Prefix
             backend:

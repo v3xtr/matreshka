@@ -89,7 +89,7 @@ public class ProductsController {
     public ResponseEntity<String> delete(
             @PathVariable UUID id,
             @AuthenticationPrincipal String userId
-    ) throws IOException {
+    ) {
         productsService.delete(id, userId);
         return ResponseEntity.status(HttpStatus.OK).body("Объявление было успешно удалено");
     }

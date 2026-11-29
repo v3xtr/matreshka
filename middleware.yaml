@@ -13,3 +13,4 @@ spec:
       - /api-docs/advert
       - /api-docs/feed
       - /api-docs/notifications
+      - /api-docs/oauth

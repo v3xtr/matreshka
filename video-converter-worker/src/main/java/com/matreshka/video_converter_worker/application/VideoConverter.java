@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -15,16 +16,15 @@ public class VideoConverter implements IVideoConverter {
         log.info("Начало конвертации: {}", inputFile.getName());
         File outputFile = new File(inputFile.getParent(), "output_" + inputFile.getName());
 
-        ProcessBuilder pb = new ProcessBuilder(
-                "ffmpeg", "-y", "-i", inputFile.getAbsolutePath(),
-                "-c:v", "libx264", "-c:a", "aac", outputFile.getAbsolutePath()
-        );
-
         try {
-            Process process = pb.start();
-            boolean finished = process.waitFor(10, TimeUnit.MINUTES);
+            Process process = start(inputFile, outputFile);
 
-            if (!finished || process.exitValue() != 0) {
+            if (!process.waitFor(10, TimeUnit.MINUTES)) {
+                process.destroyForcibly();
+                throw new RuntimeException("Таймаут FFmpeg при конвертации " + inputFile.getName());
+            }
+
+            if (process.exitValue() != 0) {
                 throw new RuntimeException("Ошибка FFmpeg при конвертации " + inputFile.getName());
             }
 
@@ -32,7 +32,21 @@ public class VideoConverter implements IVideoConverter {
             return outputFile;
         } catch (Exception e) {
             log.error("Критическая ошибка конвертации", e);
+            outputFile.delete();
             throw new RuntimeException(e);
         }
+    }
+
+    Process start(File inputFile, File outputFile) throws IOException {
+        return ffmpeg(inputFile, outputFile).start();
+    }
+
+    ProcessBuilder ffmpeg(File inputFile, File outputFile) {
+        return new ProcessBuilder(
+                "ffmpeg", "-y", "-i", inputFile.getAbsolutePath(),
+                "-c:v", "libx264", "-c:a", "aac", outputFile.getAbsolutePath()
+        )
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD);
     }
 }

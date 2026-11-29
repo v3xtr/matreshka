@@ -23,7 +23,7 @@ public class S3Service implements IS3Service {
 
     private final S3Client s3Client;
 
-    @Value("${aws.s3.bucket.name}")
+    @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
     @Override

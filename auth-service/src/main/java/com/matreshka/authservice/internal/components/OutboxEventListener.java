@@ -1,7 +1,7 @@
 package com.matreshka.authservice.internal.components;
 
-import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
-import com.matreshka.authservice.delivery.broker.port.UserEventPublisher;
+import com.matreshka.authservice.delivery.broker.OutboxTopic;
+import com.matreshka.authservice.delivery.broker.dto.BrokerEvent;
 import com.matreshka.authservice.internal.infrastructure.persistence.OutboxEventEntity;
 import com.matreshka.authservice.internal.repo.OutboxEventRepository;
 import jakarta.transaction.Transactional;
@@ -9,11 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
-
-import java.util.concurrent.CompletableFuture;
 
 @Component
 @RequiredArgsConstructor
@@ -21,45 +17,25 @@ import java.util.concurrent.CompletableFuture;
 public class OutboxEventListener {
 
     private final OutboxEventRepository outboxEventRepository;
-    private final UserEventPublisher brokerProducer;
     private final ObjectMapper objectMapper;
 
     @EventListener
     @Transactional
-    public void handleUserCreated(UserRegisteredEvent brokerEvent) {
-        try {
-            log.info("Начало обработки Outbox для пользователя: {}", brokerEvent.id());
+    public void handleBrokerEvent(BrokerEvent brokerEvent) {
+        OutboxTopic outboxTopic = OutboxTopic.of(brokerEvent);
 
+        try {
             OutboxEventEntity outBoxEntity = new OutboxEventEntity();
-            outBoxEntity.setAggregateId(brokerEvent.id());
-            outBoxEntity.setTopic("user.created");
+            outBoxEntity.setAggregateId(brokerEvent.aggregateId());
+            outBoxEntity.setTopic(outboxTopic.topic());
             outBoxEntity.setPayload(objectMapper.writeValueAsString(brokerEvent));
             outBoxEntity.setProcessed(false);
 
-            OutboxEventEntity savedEntity = outboxEventRepository.save(outBoxEntity);
-            log.info("Outbox сущность успешно сохранена в базу для id: {}", brokerEvent.id());
+            outboxEventRepository.save(outBoxEntity);
 
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    CompletableFuture.runAsync(() -> {
-                        try {
-                            brokerProducer.produce(brokerEvent);
-
-                            savedEntity.setProcessed(true);
-
-                            outboxEventRepository.save(savedEntity);
-
-                            log.info("Событие для пользователя {} успешно отправлено в Kafka", brokerEvent.id());
-                        } catch (Exception e) {
-                            log.error("КРИТИЧЕСКАЯ ОШИБКА отправки в Kafka в afterCommit: ", e);
-                        }
-                    });
-                }
-            });
-
+            log.info("Outbox запись для топика {} сохранена, агрегат: {}", outboxTopic.topic(), brokerEvent.aggregateId());
         } catch (Exception e) {
-            log.error("КРИТИЧЕСКАЯ ОШИБКА при создании Outbox записи для пользователя {}: ", brokerEvent.id(), e);
+            log.error("КРИТИЧЕСКАЯ ОШИБКА при создании Outbox записи для агрегата {}: ", brokerEvent.aggregateId(), e);
             throw new RuntimeException(e);
         }
     }
