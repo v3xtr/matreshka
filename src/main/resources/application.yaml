@@ -1,6 +1,10 @@
 sms:
   ru:
-    api-id: ${SMS_RU_API_ID:PUT_REAL_SMS_RU_API_ID_HERE}
+    api-id: ${SMS_RU_API_ID:}
+
+verification:
+  email:
+    from: ${EMAIL_USER:}
 
 spring:
   application:
@@ -76,6 +80,7 @@ spring:
           destination: auth-notifications-topic
       kafka:
         binder:
+          enable-observation: true
           consumer-properties:
             session.timeout.ms: 10000
             heartbeat.interval.ms: 3000
@@ -106,6 +111,16 @@ management:
     web:
       exposure:
         include: health,prometheus,metrics
-  endpoint:
-    prometheus:
-      enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      consume: w3c,b3
+      produce: w3c
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "

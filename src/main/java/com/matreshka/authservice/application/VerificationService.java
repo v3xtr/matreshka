@@ -12,9 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -34,15 +31,11 @@ public class VerificationService implements VerificationUseCase {
 
         rateLimiter.checkVerifyAllowed(target, type);
 
-        String cacheCode = authCacheRepository.findVerificationCode(target, type);
-
-        if (!matches(code, cacheCode)) {
+        if (!authCacheRepository.consumeVerificationCode(target, code, type)) {
             return false;
         }
 
         markVerified(target, type);
-
-        authCacheRepository.deleteVerificationCode(target, type);
         rateLimiter.resetVerifyAttempts(target, type);
 
         return true;
@@ -59,16 +52,5 @@ public class VerificationService implements VerificationUseCase {
         user.setVerified(user.isEmailVerified() && user.isPhoneVerified());
 
         userRepository.save(user);
-    }
-
-    private static boolean matches(String code, String cacheCode) {
-        if (code == null || cacheCode == null) {
-            return false;
-        }
-
-        return MessageDigest.isEqual(
-                code.getBytes(StandardCharsets.UTF_8),
-                cacheCode.getBytes(StandardCharsets.UTF_8)
-        );
     }
 }

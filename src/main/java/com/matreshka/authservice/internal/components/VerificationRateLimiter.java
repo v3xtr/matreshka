@@ -9,10 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/**
- * Ограничивает количество выданных кодов (защита от спама письмами и платными SMS)
- * и количество попыток проверки кода (защита от перебора).
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j

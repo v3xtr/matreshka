@@ -4,8 +4,10 @@ import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.VerificationChannel;
 import com.matreshka.authservice.internal.exceptions.ExternalServiceException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
@@ -14,19 +16,15 @@ import tools.jackson.databind.JsonNode;
 @Slf4j
 public class SmsVerificationChannel implements VerificationChannel {
 
-    private static final String SMS_SEND_URL = "https://sms.ru/sms/send";
-    private static final String SMS_SEND_QUERY = "?api_id={apiId}&to={to}&msg={msg}&json=1";
+    static final String SMS_SEND_URL = "https://sms.ru/sms/send";
     private static final String STATUS_OK = "OK";
 
     private final RestClient restClient;
-    private final String smsApiId;
+    private final SmsRuProperties properties;
 
-    public SmsVerificationChannel(
-            RestClient.Builder restClientBuilder,
-            @Value("${sms.ru.api-id}") String smsApiId
-    ) {
+    public SmsVerificationChannel(RestClient.Builder restClientBuilder, SmsRuProperties properties) {
         this.restClient = restClientBuilder.build();
-        this.smsApiId = smsApiId;
+        this.properties = properties;
     }
 
     @Override
@@ -36,25 +34,32 @@ public class SmsVerificationChannel implements VerificationChannel {
 
     @Override
     public void deliver(String target, String code) {
+        String phone = target.replace("+", "");
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("api_id", properties.apiId());
+        form.add("to", phone);
+        form.add("msg", code);
+        form.add("json", "1");
+
         JsonNode response;
 
         try {
-            response = restClient.get()
-                    .uri(SMS_SEND_URL + SMS_SEND_QUERY, smsApiId, toProviderFormat(target), code)
+            response = restClient.post()
+                    .uri(SMS_SEND_URL)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException e) {
-            log.error("Запрос в sms.ru завершился ошибкой: ", e);
-            throw new ExternalServiceException("Не удалось отправить SMS", e);
+            throw new ExternalServiceException("Failed to send verification SMS", e);
         }
 
-        if (response == null || !STATUS_OK.equals(response.path("status").asString())) {
-            log.error("sms.ru вернул неуспешный ответ: {}", response);
-            throw new ExternalServiceException("Не удалось отправить SMS");
+        if (response == null
+                || !STATUS_OK.equals(response.path("status").asString())
+                || !STATUS_OK.equals(response.path("sms").path(phone).path("status").asString())) {
+            log.error("sms.ru rejected verification SMS: {}", response);
+            throw new ExternalServiceException("Failed to send verification SMS");
         }
-    }
-
-    private static String toProviderFormat(String normalizedPhone) {
-        return normalizedPhone.replace("+", "");
     }
 }

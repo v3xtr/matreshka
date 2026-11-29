@@ -11,11 +11,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Сохраняет событие в Outbox в той же транзакции, что и бизнес-операцию.
- * Отправкой в Kafka занимается {@link OutboxWorker} — так событие не теряется,
- * если брокер недоступен в момент коммита.
- */
 @Component
 @RequiredArgsConstructor
 @Slf4j

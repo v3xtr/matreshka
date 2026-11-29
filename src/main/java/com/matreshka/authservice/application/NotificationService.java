@@ -60,11 +60,11 @@ public class NotificationService implements NotificationUseCase {
             return;
         }
 
+        VerificationChannel channel = channel(type);
         String code = codeGenerator.generateCode();
 
-        channel(type).deliver(target, code);
-
         authCacheRepository.saveVerificationCode(target, code, type);
+        channel.deliver(target, code);
 
         log.info("[AUTH-SERVICE] Код подтверждения отправлен, тип: {}", type);
     }

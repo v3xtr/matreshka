@@ -9,10 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/**
- * Единая точка поиска пользователя по email или телефону:
- * email ищется без учёта регистра, телефон — во всех форматах, в которых он мог быть сохранён.
- */
 @Component
 @RequiredArgsConstructor
 public class VerificationTargetLocator {

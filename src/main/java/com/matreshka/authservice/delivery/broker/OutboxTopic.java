@@ -6,9 +6,6 @@ import com.matreshka.authservice.delivery.broker.dto.UserRegisteredEvent;
 
 import java.util.Arrays;
 
-/**
- * Связывает тип события, запись в Outbox и биндинг Spring Cloud Stream.
- */
 public enum OutboxTopic {
 
     USER_CREATED("user.created", "outputMappingFunc-out-0", UserRegisteredEvent.class),

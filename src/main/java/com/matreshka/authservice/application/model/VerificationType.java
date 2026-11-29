@@ -47,14 +47,8 @@ public enum VerificationType {
         }
     };
 
-    /**
-     * Приводит адресата к каноническому виду: по нему строится ключ в Redis и ищется пользователь.
-     */
     public abstract String normalize(String target);
 
-    /**
-     * Форматы, в которых адресат мог быть сохранён в базе до нормализации.
-     */
     public abstract List<String> lookupVariants(String normalizedTarget);
 
     @JsonCreator

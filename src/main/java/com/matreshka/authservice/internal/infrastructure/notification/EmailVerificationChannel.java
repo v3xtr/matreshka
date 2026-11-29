@@ -3,29 +3,27 @@ package com.matreshka.authservice.internal.infrastructure.notification;
 import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.VerificationChannel;
 import com.matreshka.authservice.internal.exceptions.ExternalServiceException;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+import static com.matreshka.authservice.internal.repo.port.AuthCacheRepository.VERIFICATION_CODE_TTL;
+
 @Component
-@Slf4j
+@RequiredArgsConstructor
 public class EmailVerificationChannel implements VerificationChannel {
 
-    private static final String MAIL_SUBJECT = "Verification Code";
+    static final String SUBJECT = "Matreshka verification code";
+    private static final String BODY = """
+            Your Matreshka verification code: %s
+
+            The code is valid for %d minutes. If you did not request it, just ignore this email.
+            """;
 
     private final JavaMailSender mailSender;
-    private final String fromEmail;
-
-    public EmailVerificationChannel(
-            JavaMailSender mailSender,
-            @Value("${spring.mail.username}") String fromEmail
-    ) {
-        this.mailSender = mailSender;
-        this.fromEmail = fromEmail;
-    }
+    private final EmailChannelProperties properties;
 
     @Override
     public VerificationType type() {
@@ -35,16 +33,15 @@ public class EmailVerificationChannel implements VerificationChannel {
     @Override
     public void deliver(String target, String code) {
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromEmail);
+        message.setFrom(properties.from());
         message.setTo(target);
-        message.setSubject(MAIL_SUBJECT);
-        message.setText(code);
+        message.setSubject(SUBJECT);
+        message.setText(BODY.formatted(code, VERIFICATION_CODE_TTL.toMinutes()));
 
         try {
             mailSender.send(message);
         } catch (MailException e) {
-            log.error("Не удалось отправить письмо с кодом подтверждения: ", e);
-            throw new ExternalServiceException("Не удалось отправить письмо", e);
+            throw new ExternalServiceException("Failed to send verification email", e);
         }
     }
 }

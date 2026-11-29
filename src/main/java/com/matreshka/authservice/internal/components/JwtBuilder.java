@@ -55,9 +55,6 @@ public class JwtBuilder {
         }
     }
 
-    /**
-     * Возвращает id пользователя только из валидного (подписанного и не истёкшего) refresh-токена.
-     */
     public String extractUserIdFromRefresh(String refreshToken) {
         try {
             return extractUserId(parseClaims(refreshToken, authProperties.refresh()));
