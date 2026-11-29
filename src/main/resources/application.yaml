@@ -8,13 +8,13 @@ spring:
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/media_db}
-    username: ${SPRING_DATASOURCE_USERNAME:myuser}
-    password: ${SPRING_DATASOURCE_PASSWORD:mypassword}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -25,6 +25,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 9
     locations: "classpath:db/migration"
 
   data:
@@ -38,14 +39,8 @@ spring:
     consumer:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-      properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
-        spring.json.value.default.type: "com.matreshka.media_service.delivery.broker.dto.UserRegisteredEvent"
-        spring.json.trusted.packages: "com.matreshka.*"
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
   cloud:
     function:
       definition: consumeUser;consumeUserCreated;consumeMediaDelete
@@ -68,7 +63,7 @@ spring:
 
         consumeMediaDelete-in-0:
           destination: media.deleted
-          group: media-service-group
+          group: media-service-media-deleted-group
 
         deleteMediaBinding-out-0:
           destination: media.deleted
@@ -105,9 +100,9 @@ management:
     propagation:
       consume: w3c,b3
       produce: w3c
-  zipkin:
-    tracing:
-      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
   pattern:
@@ -115,17 +110,17 @@ logging:
 
 aws:
   s3:
-    region: ru-central-1
-    access-key: ${AWS_S3_ACCESS_KEY:placeholder}
-    secret-key: ${AWS_S3_SECRET_KEY:placeholder}
-    endpoint: https://s3.ru1.storage.beget.cloud
+    region: ${AWS_S3_REGION}
+    access-key: ${AWS_S3_ACCESS_KEY}
+    secret-key: ${AWS_S3_SECRET_KEY}
+    endpoint: ${AWS_S3_ENDPOINT}
     bucket:
-      name: 9cdb3a15dcd8-divine-roux
+      name: ${AWS_S3_BUCKET_NAME}
 
 jwt:
   access:
     token:
-      secret: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
+      secret: ${JWT_ACCESS_TOKEN_SECRET}
 
 
 springdoc:

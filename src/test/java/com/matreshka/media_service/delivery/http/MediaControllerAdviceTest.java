@@ -32,7 +32,7 @@ class MediaControllerAdviceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isEqualTo("Внутряняя ошибка сервера");
-        assertThat(response.getHeaders()).isEmpty();
+        assertThat(response.getHeaders().isEmpty()).isTrue();
     }
 
     @Test
@@ -41,7 +41,7 @@ class MediaControllerAdviceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isEqualTo("bad");
-        assertThat(response.getHeaders()).isEmpty();
+        assertThat(response.getHeaders().isEmpty()).isTrue();
     }
 
     @Test
@@ -50,6 +50,6 @@ class MediaControllerAdviceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody()).isEqualTo("nope");
-        assertThat(response.getHeaders()).isEmpty();
+        assertThat(response.getHeaders().isEmpty()).isTrue();
     }
 }

@@ -113,9 +113,9 @@ public class MediaService implements IMediaService {
     @Transactional
     public void deleteVideo(MediaDeleteEvent dto) {
         try {
-            Optional<MediaEntity> videoEntity = dto.id() != null
-                    ? mediaRepo.findById(dto.id())
-                    : mediaRepo.findByS3Key(dto.s3Key());
+            Optional<MediaEntity> videoEntity = Optional.ofNullable(dto.id())
+                    .flatMap(mediaRepo::findById)
+                    .or(() -> Optional.ofNullable(dto.s3Key()).flatMap(mediaRepo::findByS3Key));
             videoEntity.ifPresent(mediaRepo::delete);
 
             String s3Key = videoEntity.map(MediaEntity::getS3Key).orElse(dto.s3Key());

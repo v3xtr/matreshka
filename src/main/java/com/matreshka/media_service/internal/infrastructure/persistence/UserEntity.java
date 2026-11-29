@@ -1,7 +1,6 @@
 package com.matreshka.media_service.internal.infrastructure.persistence;
 
 import jakarta.persistence.*;
-import kotlin.collections.ArrayDeque;
 import lombok.*;
 
 import java.util.ArrayList;
@@ -16,7 +15,7 @@ import java.util.List;
 @Builder
 public class UserEntity {
     @Id
-    @Column(name = "s3Key", nullable = false)
+    @Column(name = "id", nullable = false)
     private String id;
 
     @Builder.Default

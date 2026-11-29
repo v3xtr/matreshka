@@ -188,6 +188,19 @@ class MediaServiceTest {
     }
 
     @Test
+    void deleteByEventFallsBackToS3KeyWhenIdMatchesNothing() {
+        UUID id = UUID.randomUUID();
+        MediaEntity entity = entity("k");
+        when(mediaRepo.findById(id)).thenReturn(Optional.empty());
+        when(mediaRepo.findByS3Key("k")).thenReturn(Optional.of(entity));
+
+        mediaService.deleteVideo(new MediaDeleteEvent(id, "k"));
+
+        verify(mediaRepo).delete(entity);
+        verify(s3Service).deleteObject("k");
+    }
+
+    @Test
     void deleteByS3KeyDelegatesToRepo() {
         mediaService.deleteVideo("k");
 

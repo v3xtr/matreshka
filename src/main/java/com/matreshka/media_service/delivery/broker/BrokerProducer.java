@@ -6,7 +6,7 @@ import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +20,7 @@ public class BrokerProducer implements IBrokerProducer {
 
     private final StreamBridge streamBridge;
 
-    public void publishMedia(@NotNull List<MediaResponseDTO> events) {
+    public void publishMedia(@NonNull List<MediaResponseDTO> events) {
         events.forEach(event -> {
             log.info("Sending event: {}", event);
 

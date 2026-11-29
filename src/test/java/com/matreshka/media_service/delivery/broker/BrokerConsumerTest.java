@@ -4,7 +4,7 @@ import com.matreshka.media_service.application.port.IMediaService;
 import com.matreshka.media_service.application.port.IUserService;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.broker.dto.UserRegisteredEvent;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
