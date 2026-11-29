@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -80,6 +80,17 @@ class VideoControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"nope\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void markAsFavoriteForUnknownUserIsNotFound() throws Exception {
+        doThrow(new IllegalArgumentException("Пользователь не найден: user-1"))
+                .when(videoService).markAsFavorite("user-1", videoId);
+
+        mockMvc.perform(post("/api/feed/video/mark-as-favorite").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoId\":\"" + videoId + "\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

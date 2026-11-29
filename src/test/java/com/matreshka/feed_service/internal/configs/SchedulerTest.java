@@ -33,42 +33,6 @@ class SchedulerTest {
     }
 
     @Test
-    void syncLikesFlushesNegativeDeltaAndDropsDrainedKey() {
-        String key = "likes:post:" + videoId;
-        when(redisTemplate.keys("likes:post:*")).thenReturn(Set.of(key));
-        when(valueOps.getAndSet(key, "0")).thenReturn("-2");
-        when(valueOps.get(key)).thenReturn("0");
-
-        scheduler.syncLikesToDb();
-
-        verify(videoRepo).incrementLikes(videoId, -2L);
-        verify(redisTemplate).delete(key);
-    }
-
-    @Test
-    void syncLikesKeepsKeyWhenNewLikesArrivedDuringFlush() {
-        String key = "likes:post:" + videoId;
-        when(redisTemplate.keys("likes:post:*")).thenReturn(Set.of(key));
-        when(valueOps.getAndSet(key, "0")).thenReturn("3");
-        when(valueOps.get(key)).thenReturn("1");
-
-        scheduler.syncLikesToDb();
-
-        verify(videoRepo).incrementLikes(videoId, 3L);
-        verify(redisTemplate, never()).delete(key);
-    }
-
-    @Test
-    void syncLikesSkipsKeysWithInvalidVideoId() {
-        when(redisTemplate.keys("likes:post:*")).thenReturn(Set.of("likes:post:garbage"));
-        when(valueOps.getAndSet("likes:post:garbage", "0")).thenReturn("5");
-
-        scheduler.syncLikesToDb();
-
-        verify(videoRepo, never()).incrementLikes(any(), anyLong());
-    }
-
-    @Test
     void syncViewsIncrementsPositiveDeltaFromPerUserKey() {
         String key = "views:post:" + videoId + ":userIdu";
         when(redisTemplate.keys("views:post:*")).thenReturn(Set.of(key));
@@ -93,9 +57,9 @@ class SchedulerTest {
 
     @Test
     void syncDoesNothingWithoutKeys() {
-        when(redisTemplate.keys("likes:post:*")).thenReturn(Set.of());
+        when(redisTemplate.keys("views:post:*")).thenReturn(Set.of());
 
-        scheduler.syncLikesToDb();
+        scheduler.syncViewsToDb();
 
         verifyNoInteractions(videoRepo, valueOps);
     }

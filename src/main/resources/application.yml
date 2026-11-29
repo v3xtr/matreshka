@@ -7,9 +7,9 @@ spring:
       enabled: true
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:placeholder}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:placeholder}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -42,7 +42,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
         spring.json.trusted.packages: "com.matreshka.*"
         spring.json.use.type.headers: false
 
@@ -94,7 +94,7 @@ spring:
 
 
   elasticsearch:
-    uris: ${SPRING_ELASTICSEARCH_URIS:http://elasticsearch.default.svc.cluster.local:9200}
+    uris: ${SPRING_ELASTICSEARCH_URIS}
 
 server:
   port: 8007
@@ -103,7 +103,7 @@ server:
 jwt:
   access:
     token:
-      secret: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
+      secret: ${JWT_ACCESS_TOKEN_SECRET}
 
 springdoc:
   api-docs:
@@ -132,7 +132,7 @@ management:
         include: health,prometheus,metrics
   endpoint:
     prometheus:
-      enabled: true
+      access: unrestricted
   prometheus:
     metrics:
       export:
@@ -142,7 +142,6 @@ management:
       probability: 1.0
     propagation:
       type: w3c,b3
-  zipkin:
-    tracing:
-      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
-
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}

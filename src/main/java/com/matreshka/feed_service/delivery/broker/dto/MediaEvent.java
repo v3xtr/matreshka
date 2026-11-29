@@ -1,6 +1,11 @@
 package com.matreshka.feed_service.delivery.broker.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record MediaEvent(
+        @JsonAlias("videoId")
         String id,
         String fileName,
         String description,

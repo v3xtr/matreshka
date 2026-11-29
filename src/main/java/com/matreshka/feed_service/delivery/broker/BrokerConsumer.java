@@ -1,6 +1,6 @@
 package com.matreshka.feed_service.delivery.broker;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.matreshka.feed_service.application.port.IUserService;
 import com.matreshka.feed_service.application.port.IVideoService;
 import com.matreshka.feed_service.delivery.broker.dto.MediaDeleteEvent;
@@ -34,19 +34,15 @@ public class BrokerConsumer {
 
     @Bean
     public Consumer<String> mediaProcessorResult() {
-        return base64Payload -> {
-            log.info("Successfully received base64 payload: {}", base64Payload);
+        return payload -> {
+            log.info("Received media processor result payload: {}", payload);
             try {
-                String cleanPayload = base64Payload.replace("\"", "");
-
-                byte[] decodedBytes = Base64.getDecoder().decode(cleanPayload);
-
-                MediaEvent mediaEvent = objectMapper.readValue(decodedBytes, MediaEvent.class);
+                MediaEvent mediaEvent = parsePayload(payload, MediaEvent.class);
                 log.info("Successfully parsed MediaEvent: {}", mediaEvent);
 
                 videoService.processMedia(mediaEvent);
             } catch (Exception e) {
-                log.error("Failed to decode and parse MediaEvent", e);
+                log.error("Failed to parse MediaEvent", e);
                 throw new RuntimeException(e);
             }
         };
@@ -62,22 +58,26 @@ public class BrokerConsumer {
 
     @Bean
     public Consumer<String> mediaDelete(){
-        return base64Payload -> {
+        return payload -> {
             try{
-                String cleanPayload = base64Payload.replace("\"", "");
-
-                byte[] decodedBytes = Base64.getDecoder().decode(cleanPayload);
-
-                MediaDeleteEvent mediaDeleteEvent = objectMapper.readValue(decodedBytes, MediaDeleteEvent.class);
+                MediaDeleteEvent mediaDeleteEvent = parsePayload(payload, MediaDeleteEvent.class);
                 log.info("Successfully parsed MediaDeleteEvent: {}", mediaDeleteEvent);
-
 
                 videoService.deleteVideo(mediaDeleteEvent);
 
             }catch (Exception e){
-                log.error("Failed to decode and parse MediaDeleteEvent", e);
+                log.error("Failed to parse MediaDeleteEvent", e);
                 throw new RuntimeException(e);
             }
         };
+    }
+
+    private <T> T parsePayload(String payload, Class<T> type) {
+        String trimmed = payload.trim();
+        if (trimmed.startsWith("{")) {
+            return objectMapper.readValue(trimmed, type);
+        }
+        byte[] decodedBytes = Base64.getDecoder().decode(trimmed.replace("\"", ""));
+        return objectMapper.readValue(decodedBytes, type);
     }
 }

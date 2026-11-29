@@ -43,6 +43,11 @@ public class VideoService implements IVideoService {
     @Override
     @Transactional
     public void processMedia(MediaEvent mediaEvent) {
+        if (mediaEvent.userId() == null) {
+            log.warn("[VideoService] Media event {} has no userId, skipping", mediaEvent.id());
+            return;
+        }
+
         UUID mediaId = UUID.fromString(mediaEvent.id());
 
         if (videoRepo.existsById(mediaId)) {
@@ -105,6 +110,12 @@ public class VideoService implements IVideoService {
         if (favoriteVideoRepo.findByUserIdAndVideoId(userId, videoUuid).isPresent()) {
             log.info("[VideoService] Video {} already in favorites for user {}", videoUuid, userId);
             return;
+        }
+        if (!userRepo.existsById(userId)) {
+            throw new IllegalArgumentException("Пользователь не найден: " + userId);
+        }
+        if (!videoRepo.existsById(videoUuid)) {
+            throw new IllegalArgumentException("Видео не найдено: " + videoUuid);
         }
 
         UserEntity userRef = userRepo.getReferenceById(userId);

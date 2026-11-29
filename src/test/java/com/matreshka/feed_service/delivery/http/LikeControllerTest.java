@@ -5,11 +5,12 @@ import com.matreshka.feed_service.delivery.http.dto.LikeRequestDTO;
 import com.matreshka.feed_service.internal.configs.SecurityConfig;
 import com.matreshka.feed_service.internal.infrastructure.security.port.IJwtProvider;
 import com.matreshka.feed_service.internal.middlewares.AuthFilter;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -17,7 +18,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -36,31 +41,80 @@ class LikeControllerTest {
         MDC.clear();
     }
 
+    private final Cookie auth = new Cookie("access_token", "jwt");
+
+    private void authenticate() {
+        when(jwtProvider.isValidToken("jwt")).thenReturn(true);
+        when(jwtProvider.extractUserId("jwt")).thenReturn("user-1");
+    }
+
     @Test
-    void likeIsPublicAndDelegatesToService() throws Exception {
+    void likeDelegatesWithAuthenticatedUser() throws Exception {
+        authenticate();
+
+        mockMvc.perform(post("/api/feed/like").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoId\":\"v\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(likeService).like("user-1", new LikeRequestDTO("v"));
+    }
+
+    @Test
+    void unlikeDelegatesWithAuthenticatedUser() throws Exception {
+        authenticate();
+
+        mockMvc.perform(post("/api/feed/unlike").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoId\":\"v\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(likeService).unlike("user-1", new LikeRequestDTO("v"));
+    }
+
+    @Test
+    void likeAndUnlikeRequireAuthentication() throws Exception {
         mockMvc.perform(post("/api/feed/like")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"v\"}"))
-                .andExpect(status().isNoContent());
-
-        verify(likeService).like(new LikeRequestDTO("v"));
-    }
-
-    @Test
-    void unlikeDelegatesToService() throws Exception {
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/feed/unlike")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"v\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isUnauthorized());
 
-        verify(likeService).unlike(new LikeRequestDTO("v"));
+        verifyNoInteractions(likeService);
     }
 
     @Test
-    void likeCountReturnsServiceValue() throws Exception {
+    void likeByUnknownUserIsNotFound() throws Exception {
+        authenticate();
+        doThrow(new IllegalArgumentException("Пользователь не найден: user-1"))
+                .when(likeService).like("user-1", new LikeRequestDTO("v"));
+
+        mockMvc.perform(post("/api/feed/like").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoId\":\"v\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void likeWithBlankVideoIdIsBadRequest() throws Exception {
+        authenticate();
+
+        mockMvc.perform(post("/api/feed/like").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoId\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(likeService, never()).like(any(), any());
+    }
+
+    @Test
+    void likeCountIsPublicAndReturnsServiceValue() throws Exception {
         when(likeService.getLikesCount("v")).thenReturn(7L);
 
-        mockMvc.perform(get("/api/feed/like-count").contentType(MediaType.TEXT_PLAIN).content("v"))
+        mockMvc.perform(get("/api/feed/like-count").param("videoId", "v"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("7"));
     }
@@ -71,7 +125,7 @@ class LikeControllerTest {
         MDC.put("spanId", "span-1");
         when(likeService.getLikesCount("bad")).thenThrow(new IllegalArgumentException("Invalid UUID string: bad"));
 
-        mockMvc.perform(get("/api/feed/like-count").contentType(MediaType.TEXT_PLAIN).content("bad"))
+        mockMvc.perform(get("/api/feed/like-count").param("videoId", "bad"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(not(containsString("trace-1"))))
                 .andExpect(content().string(not(containsString("span-1"))))

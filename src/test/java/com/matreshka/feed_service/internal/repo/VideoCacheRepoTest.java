@@ -27,35 +27,10 @@ class VideoCacheRepoTest {
     }
 
     @Test
-    void likeAndUnlikeAdjustCounter() {
-        repo.like("v");
-        repo.unlike("v");
-
-        verify(valueOps).increment("likes:post:v");
-        verify(valueOps).decrement("likes:post:v");
-    }
-
-    @Test
     void addViewIncrementsPerUserViewKey() {
         repo.addView("v", "u");
 
         verify(valueOps).increment("views:post:v:userIdu");
-    }
-
-    @Test
-    void getDeltaParsesCounter() {
-        when(valueOps.get("likes:post:v")).thenReturn("-4");
-
-        assertThat(repo.getDelta("v")).isEqualTo(-4L);
-    }
-
-    @Test
-    void getDeltaDefaultsToZeroForMissingOrCorruptValue() {
-        when(valueOps.get("likes:post:a")).thenReturn(null);
-        when(valueOps.get("likes:post:b")).thenReturn("oops");
-
-        assertThat(repo.getDelta("a")).isZero();
-        assertThat(repo.getDelta("b")).isZero();
     }
 
     @Test

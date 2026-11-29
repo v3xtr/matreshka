@@ -55,6 +55,14 @@ class VideoServiceTest {
     }
 
     @Test
+    void processMediaSkipsEventWithoutUser() {
+        videoService.processMedia(new MediaEvent(videoId.toString(), null, null, null, null, "url",
+                null, null, null, null, null, null));
+
+        verifyNoInteractions(videoRepo, userRepo);
+    }
+
+    @Test
     void processMediaSkipsExistingVideo() {
         when(videoRepo.existsById(videoId)).thenReturn(true);
 
@@ -121,6 +129,8 @@ class VideoServiceTest {
     void markAsFavoriteSavesNewFavorite() {
         VideoEntity videoRef = new VideoEntity();
         when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
+        when(userRepo.existsById("u")).thenReturn(true);
+        when(videoRepo.existsById(videoId)).thenReturn(true);
         when(userRepo.getReferenceById("u")).thenReturn(owner);
         when(videoRepo.getReferenceById(videoId)).thenReturn(videoRef);
 
@@ -131,6 +141,27 @@ class VideoServiceTest {
         assertThat(captor.getValue().getUser()).isSameAs(owner);
         assertThat(captor.getValue().getVideo()).isSameAs(videoRef);
         assertThat(captor.getValue().isFavorite()).isTrue();
+    }
+
+    @Test
+    void markAsFavoriteRejectsUnknownUser() {
+        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
+        when(userRepo.existsById("u")).thenReturn(false);
+
+        assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(favoriteVideoRepo, never()).save(any());
+    }
+
+    @Test
+    void markAsFavoriteRejectsUnknownVideo() {
+        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
+        when(userRepo.existsById("u")).thenReturn(true);
+        when(videoRepo.existsById(videoId)).thenReturn(false);
+
+        assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(favoriteVideoRepo, never()).save(any());
     }
 
     @Test

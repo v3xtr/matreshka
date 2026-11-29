@@ -59,13 +59,15 @@ public class VideoController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
+        UUID videoUuid;
         try {
-            UUID videoUuid = UUID.fromString(dto.videoId());
-            videoService.markAsFavorite(userId, videoUuid);
-            return ResponseEntity.noContent().build();
+            videoUuid = UUID.fromString(dto.videoId());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body("Invalid UUID format for videoId: " + dto.videoId());
         }
+
+        videoService.markAsFavorite(userId, videoUuid);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/unmark-as-favorite")

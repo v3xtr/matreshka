@@ -13,6 +13,6 @@ public class BrokerProducer implements IBrokerProducer {
     private final StreamBridge streamBridge;
 
     public void publishMediaDeleted(MediaDeleteEvent dto){
-        streamBridge.send("mediaDeleted-out-0", dto);
+        streamBridge.send("mediaDelete-out-0", dto);
     }
 }

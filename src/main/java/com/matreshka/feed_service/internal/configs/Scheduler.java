@@ -24,16 +24,6 @@ public class Scheduler {
 
     @Scheduled(fixedRate = 10000)
     @Transactional
-    public void syncLikesToDb() {
-        syncMetrics("likes:post:*", (videoId, delta) -> {
-            if (delta != 0L) {
-                videoRepo.incrementLikes(videoId, delta);
-            }
-        }, true);
-    }
-
-    @Scheduled(fixedRate = 10000)
-    @Transactional
     public void syncViewsToDb() {
         syncMetrics("views:post:*", (videoId, delta) -> {
             if (delta > 0L) {
