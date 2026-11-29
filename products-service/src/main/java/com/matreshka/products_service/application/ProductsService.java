@@ -281,6 +281,7 @@ public class ProductsService implements IProductsService {
             throw new ForbiddenException("Нет доступа к редактированию видео");
         }
 
+        mediaEntity.setAdvert(advertEntity);
         advertEntity.setVideo(mediaEntity);
     }
 

@@ -17,6 +17,7 @@ import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import com.matreshka.products_service.internal.infrastructure.persistence.AdvertEntity;
+import com.matreshka.products_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.products_service.internal.infrastructure.persistence.PictureEntity;
 import com.matreshka.products_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IAdvertEntityMapper;
@@ -259,6 +260,19 @@ class ProductsServiceTest {
 
         assertThatThrownBy(() -> service.updateVideoId(dto, "intruder")).isExactlyInstanceOf(ForbiddenException.class);
         verifyNoInteractions(mediaRepo);
+    }
+
+    @Test
+    void updateVideoIdLinksBothSidesOfTheRelation() {
+        AdvertEntity existing = advert("owner");
+        MediaEntity media = MediaEntity.builder().id("m1").userId("owner").build();
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(mediaRepo.findById("m1")).thenReturn(Optional.of(media));
+
+        service.updateVideoId(new UpdateVideoInAdvertRequestDTO(id, "m1"), "owner");
+
+        assertThat(media.getAdvert()).isSameAs(existing);
+        assertThat(existing.getVideo()).isSameAs(media);
     }
 
     @Test
