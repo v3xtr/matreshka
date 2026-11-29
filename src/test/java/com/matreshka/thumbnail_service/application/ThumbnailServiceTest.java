@@ -47,6 +47,6 @@ class ThumbnailServiceTest {
 
         assertThatThrownBy(() -> thumbnailService.generateThumbnail("in.mp4", "out.jpg"))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessage("Ошибка при генерации превью");
+                .hasMessage("Failed to generate thumbnail");
     }
 }

@@ -41,7 +41,7 @@ public class S3Service implements IS3Service {
 
         } catch (Exception e) {
             Files.deleteIfExists(tempFile);
-            log.error("Ошибка при скачивании файла из S3", e);
+            log.error("Failed to download file from S3", e);
             throw e;
         }
     }
@@ -55,7 +55,7 @@ public class S3Service implements IS3Service {
                 .build();
 
         s3Client.putObject(putObjectRequest, RequestBody.fromFile(filePath));
-        log.info("Тамбнейл загружен в S3: {}", s3Key);
+        log.info("Thumbnail uploaded to S3: {}", s3Key);
 
         return s3Key;
     }

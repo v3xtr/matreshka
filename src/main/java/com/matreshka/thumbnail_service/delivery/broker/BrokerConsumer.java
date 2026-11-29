@@ -26,10 +26,10 @@ public class BrokerConsumer {
     @Bean
     public Consumer<MediaMessage> consumeMedia() {
         return event -> {
-            log.info("Начало обработки видео: {}", event.s3Key());
+            log.info("Started processing video: {}", event.s3Key());
 
             if (event.mediaId() == null) {
-                log.error("MEDIA NULL нужно проверить JSON");
+                log.error("mediaId is null, check the incoming JSON");
                 return;
             }
 
@@ -56,7 +56,7 @@ public class BrokerConsumer {
                 streamBridge.send("publishMedia-out-0", result);
 
             } catch (Exception e) {
-                log.error("Критическая ошибка воркера. mediaId={}, s3Key={}",
+                log.error("Worker failed. mediaId={}, s3Key={}",
                         event.mediaId(), event.s3Key(), e);
                 throw new RuntimeException(e);
             } finally {
@@ -64,7 +64,7 @@ public class BrokerConsumer {
                     if (videoPath != null) Files.deleteIfExists(videoPath);
                     if (thumbPath != null) Files.deleteIfExists(thumbPath);
                 } catch (IOException e) {
-                    log.error("Не удалось удалить временные файлы", e);
+                    log.error("Failed to delete temporary files", e);
                 }
             }
         };

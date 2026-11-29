@@ -39,10 +39,10 @@ public class ThumbnailService implements IThumbnailService {
             FFmpegExecutor executor = new FFmpegExecutor(ffmpeg);
             executor.createJob(builder).run();
 
-            log.info("Thumbnail создан: {}", outputPath);
+            log.info("Thumbnail created: {}", outputPath);
         } catch (Exception e) {
-            log.error("Ошибка FFmpeg: {}", e.getMessage());
-            throw new RuntimeException("Ошибка при генерации превью", e);
+            log.error("FFmpeg failed: {}", e.getMessage());
+            throw new RuntimeException("Failed to generate thumbnail", e);
         }
     }
 
