@@ -18,7 +18,7 @@ public class BrokerProducer implements IBrokerProducer {
 
     public void sendSuccess(VideoEvent source, String s3Key, String cdnUrl) {
         String videoId = source.id();
-        log.info("Отправляю успешный результат для видео: {}", videoId);
+        log.info("Sending success result for video: {}", videoId);
 
         VideoResultEvent event = new VideoResultEvent(
                 videoId, s3Key, "SUCCESS",
@@ -29,19 +29,19 @@ public class BrokerProducer implements IBrokerProducer {
         boolean sent = streamBridge.send("video-success-out-0", event);
 
         if(!sent){
-            log.error("Не удалось отправить успешный результат для видео: {}", videoId);
+            log.error("Failed to send success result for video: {}", videoId);
         }
     }
 
     public void sendError(String videoId, String error) {
-        log.error("Отправляю ошибку для видео {}: {}", videoId, error);
+        log.error("Sending error for video {}: {}", videoId, error);
 
         VideoErrorEvent event = new VideoErrorEvent(videoId, error, "FAILED");
 
         boolean sent = streamBridge.send("video-error-out-0", event);
 
         if(!sent){
-            log.error("Не удалось отправить ошибку для видео: {}", videoId);
+            log.error("Failed to send error for video: {}", videoId);
         }
     }
 }

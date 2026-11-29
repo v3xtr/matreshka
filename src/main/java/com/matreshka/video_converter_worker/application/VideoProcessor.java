@@ -40,7 +40,7 @@ public class VideoProcessor implements IVideoProcessor {
 
     @Override
     public void processVideo(VideoEvent event) {
-        log.info("Запуск пайплайна для видео: {}", event.id());
+        log.info("Starting pipeline for video: {}", event.id());
 
         CompletableFuture.supplyAsync(() -> s3.download(event.s3Key()), ioExecutor)
                 .thenApplyAsync(input -> {
@@ -59,10 +59,10 @@ public class VideoProcessor implements IVideoProcessor {
                 }, ioExecutor)
                 .thenAccept(s3Key -> {
                     brokerProducer.sendSuccess(event, s3Key, s3.publicUrl(s3Key));
-                    log.info("Успех! Результат: {}", s3Key);
+                    log.info("Pipeline succeeded, result: {}", s3Key);
                 })
                 .exceptionally(ex -> {
-                    log.error("Пайплайн завершился с ошибкой для {}: {}", event.id(), ex.getMessage());
+                    log.error("Pipeline failed for {}: {}", event.id(), ex.getMessage());
                     brokerProducer.sendError(event.id(), ex.getMessage());
                     return null;
                 });
