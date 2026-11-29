@@ -11,6 +11,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
 
 @Component
 @Slf4j
@@ -34,7 +35,7 @@ public class SmsVerificationChannel implements VerificationChannel {
 
     @Override
     public void deliver(String target, String code) {
-        String phone = target.replace("+", "");
+        String phone = VerificationType.SMS.normalize(target).substring(1);
 
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("api_id", properties.apiId());
@@ -55,11 +56,31 @@ public class SmsVerificationChannel implements VerificationChannel {
             throw new ExternalServiceException("Failed to send verification SMS", e);
         }
 
-        if (response == null
-                || !STATUS_OK.equals(response.path("status").asString())
-                || !STATUS_OK.equals(response.path("sms").path(phone).path("status").asString())) {
-            log.error("sms.ru rejected verification SMS: {}", response);
+        if (response == null) {
+            log.error("sms.ru returned empty response");
             throw new ExternalServiceException("Failed to send verification SMS");
         }
+
+        if (!STATUS_OK.equals(response.path("status").asString())) {
+            log.error("sms.ru rejected request: status_code={}, status_text={}",
+                    response.path("status_code").asString(), response.path("status_text").asString());
+            throw new ExternalServiceException("Failed to send verification SMS");
+        }
+
+        JsonNode result = numberResult(response.path("sms"), phone);
+
+        if (!STATUS_OK.equals(result.path("status").asString())) {
+            log.error("sms.ru rejected verification SMS: status_code={}, status_text={}",
+                    result.path("status_code").asString(), result.path("status_text").asString());
+            throw new ExternalServiceException("Failed to send verification SMS");
+        }
+    }
+
+    private static JsonNode numberResult(JsonNode sms, String phone) {
+        if (sms.has(phone)) {
+            return sms.get(phone);
+        }
+
+        return sms.size() == 1 ? sms.values().iterator().next() : MissingNode.getInstance();
     }
 }

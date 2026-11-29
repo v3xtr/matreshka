@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -125,6 +126,26 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("100"))
                 .andExpect(cookie().value("access_token", "access"));
+    }
+
+    @Test
+    void emailLoginIsAccepted() throws Exception {
+        when(authService.login(new LoginUserRequest("user@mail.ru", "password1"))).thenReturn(new AuthenticationResult<>(
+                new LoginUserResponse("100", "Ivan", "+79991234567", "user@mail.ru"), "access", "refresh"));
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"user@mail.ru\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-an-email", "user@", "@mail.ru", "+7999", "12345", "8 999 123 45 67"})
+    void malformedLoginIsRejectedBeforeService(String login) throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + login + "\",\"password\":\"password1\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(authService);
     }
 
     @Test

@@ -39,7 +39,7 @@ class SmsVerificationChannelTest {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().formDataContains(Map.of("api_id", "api-key", "to", "79991234567", "msg", "123456", "json", "1")))
                 .andRespond(withSuccess("""
-                        {"status":"OK","sms":{"79991234567":{"status":"OK","sms_id":"1"}}}
+                        {"status":"OK","status_code":100,"sms":{"79991234567":{"status":"OK","status_code":100,"sms_id":"000000-10000000"}},"balance":4122.56}
                         """, MediaType.APPLICATION_JSON));
 
         assertThatCode(() -> channel.deliver("+79991234567", "123456")).doesNotThrowAnyException();
@@ -48,10 +48,42 @@ class SmsVerificationChannelTest {
     }
 
     @Test
+    void phoneIsNormalizedLikeSmsRu() {
+        server.expect(requestTo(SmsVerificationChannel.SMS_SEND_URL))
+                .andExpect(content().formDataContains(Map.of("to", "79991234567")))
+                .andRespond(withSuccess("""
+                        {"status":"OK","status_code":100,"sms":{"79991234567":{"status":"OK","status_code":100,"sms_id":"000000-10000000"}},"balance":4122.56}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatCode(() -> channel.deliver("8 (999) 123-45-67", "123456")).doesNotThrowAnyException();
+        server.verify();
+    }
+
+    @Test
+    void singleEntryIsUsedWhenKeyDiffers() {
+        server.expect(requestTo(SmsVerificationChannel.SMS_SEND_URL))
+                .andRespond(withSuccess("""
+                        {"status":"OK","status_code":100,"sms":{"+79991234567":{"status":"OK","status_code":100,"sms_id":"000000-10000000"}},"balance":4122.56}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatCode(() -> channel.deliver("+79991234567", "123456")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void missingNumberEntryIsReported() {
+        server.expect(requestTo(SmsVerificationChannel.SMS_SEND_URL))
+                .andRespond(withSuccess("""
+                        {"status":"OK","status_code":100,"sms":{},"balance":4122.56}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> channel.deliver("+79991234567", "123456")).isInstanceOf(ExternalServiceException.class).hasMessage("Failed to send verification SMS");
+    }
+
+    @Test
     void perNumberErrorIsReportedEvenWhenRequestSucceeded() {
         server.expect(requestTo(SmsVerificationChannel.SMS_SEND_URL))
                 .andRespond(withSuccess("""
-                        {"status":"OK","sms":{"79991234567":{"status":"ERROR","status_code":207}}}
+                        {"status":"OK","status_code":100,"sms":{"79991234567":{"status":"ERROR","status_code":207,"status_text":"На этот номер (или один из номеров) нельзя отправлять сообщения, либо указано более 100 номеров в списке получателей"}},"balance":4122.56}
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> channel.deliver("+79991234567", "123456")).isInstanceOf(ExternalServiceException.class).hasMessage("Failed to send verification SMS");
@@ -60,7 +92,7 @@ class SmsVerificationChannelTest {
     @Test
     void providerErrorStatusIsReported() {
         server.expect(requestTo(SmsVerificationChannel.SMS_SEND_URL))
-                .andRespond(withSuccess("{\"status\":\"ERROR\",\"status_code\":200}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"status\":\"ERROR\",\"status_code\":200,\"status_text\":\"Неправильный api_id\"}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> channel.deliver("+79991234567", "123456")).isInstanceOf(ExternalServiceException.class).hasMessage("Failed to send verification SMS");
     }

@@ -1,10 +1,10 @@
 sms:
   ru:
-    api-id: ${SMS_RU_API_ID:}
+    api-id: ${SMS_RU_API_ID}
 
 verification:
   email:
-    from: ${EMAIL_USER:}
+    from: ${EMAIL_USER}
 
 spring:
   application:
@@ -13,8 +13,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${EMAIL_USER:placeholder}
-    password: ${EMAIL_PASS:placeholder}
+    username: ${EMAIL_USER}
+    password: ${EMAIL_PASS}
     properties:
       mail:
         smtp:
@@ -23,14 +23,14 @@ spring:
             enable: true
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:placeholder}
-    username: ${SPRING_DATASOURCE_USERNAME:placeholder}
-    password: ${SPRING_DATASOURCE_PASSWORD:placeholder}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -40,6 +40,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 3
     locations: "classpath:db/migration"
 
   session:
@@ -50,9 +51,9 @@ spring:
 
   data:
     redis:
-      host: ${SPRING_DATA_REDIS_HOST:85.198.69.217}
+      host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT:6379}
-      password: ${SPRING_DATA_REDIS_PASSWORD:placeholder}
+      password: ${SPRING_DATA_REDIS_PASSWORD}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -103,8 +104,8 @@ server:
 
 jwt:
   secrets:
-    access: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
-    refresh:  ${JWT_REFRESH_TOKEN_SECRET:placeholder}
+    access: ${JWT_ACCESS_TOKEN_SECRET}
+    refresh:  ${JWT_REFRESH_TOKEN_SECRET}
 
 management:
   endpoints:
