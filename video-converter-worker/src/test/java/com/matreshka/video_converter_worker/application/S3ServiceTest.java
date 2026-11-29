@@ -43,7 +43,7 @@ class S3ServiceTest {
     void setUp() {
         s3Service = new S3Service(s3Client);
         ReflectionTestUtils.setField(s3Service, "bucketName", BUCKET);
-        ReflectionTestUtils.setField(s3Service, "endpoint", "https://s3.example.com/");
+        ReflectionTestUtils.setField(s3Service, "publicBaseUrl", "https://s3.example.com/" + BUCKET + "/");
     }
 
     @Test
@@ -72,7 +72,7 @@ class S3ServiceTest {
         File file = Files.writeString(dir.resolve("output.mp4"), "converted").toFile();
 
         new ApplicationContextRunner()
-                .withPropertyValues("aws.s3.bucket-name=" + BUCKET, "aws.s3.endpoint=https://s3.example.com")
+                .withPropertyValues("aws.s3.bucket-name=" + BUCKET, "aws.s3.public-url=https://s3.example.com/" + BUCKET)
                 .withBean(S3Client.class, () -> s3Client)
                 .withBean(S3Service.class)
                 .run(context -> context.getBean(S3Service.class).upload(file));
