@@ -33,7 +33,7 @@ public class JWTBuilder {
                 .subject(id)
                 .claim("id", id)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expirationTime * 1000))
+                .expiration(new Date(System.currentTimeMillis() + expirationTime))
                 .signWith(key)
                 .compact();
     }

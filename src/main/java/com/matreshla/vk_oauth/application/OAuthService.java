@@ -55,7 +55,7 @@ public class OAuthService implements IOAuthService {
     private final PkceGenerator pkceGenerator;
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
 
     @Override
     public String formUrl() {
