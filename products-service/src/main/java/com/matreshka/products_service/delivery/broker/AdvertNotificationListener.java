@@ -20,7 +20,7 @@ public class AdvertNotificationListener {
         try {
             brokerProducer.publishAdvertNotification(event);
         } catch (Exception e) {
-            log.error("Не удалось отправить уведомление {} пользователю {}", event.id(), event.receiverId(), e);
+            log.error("Failed to send notification {} to user {}", event.id(), event.receiverId(), e);
         }
     }
 }

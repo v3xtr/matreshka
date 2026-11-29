@@ -15,11 +15,11 @@ import static com.matreshka.authservice.internal.repo.port.AuthCacheRepository.V
 @RequiredArgsConstructor
 public class EmailVerificationChannel implements VerificationChannel {
 
-    static final String SUBJECT = "Matreshka verification code";
+    static final String SUBJECT = "Код подтверждения Matreshka";
     private static final String BODY = """
-            Your Matreshka verification code: %s
+            Ваш код подтверждения Matreshka: %s
 
-            The code is valid for %d minutes. If you did not request it, just ignore this email.
+            Код действителен %d минут. Если вы не запрашивали код, просто проигнорируйте это письмо.
             """;
 
     private final JavaMailSender mailSender;

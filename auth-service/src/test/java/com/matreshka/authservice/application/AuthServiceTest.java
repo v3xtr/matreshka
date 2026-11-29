@@ -12,6 +12,7 @@ import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
 import com.matreshka.authservice.internal.configs.PasswordConfig;
+import com.matreshka.authservice.internal.exceptions.BadRequestException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
@@ -157,7 +158,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login(new LoginUserRequest("user@mail.ru", "wrong")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(BadRequestException.class);
 
         verify(jwtBuilder, never()).generateTokens(any());
     }

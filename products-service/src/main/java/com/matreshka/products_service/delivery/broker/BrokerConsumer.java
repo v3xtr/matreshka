@@ -35,7 +35,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<String> mediaProcessorResult() {
         return base64Payload -> {
-            log.info("Successfully received base64 payload: {}", base64Payload);
+            log.info("Received media processor result, payload length: {}", base64Payload.length());
             try {
                 String cleanPayload = base64Payload.trim();
 
@@ -44,7 +44,7 @@ public class BrokerConsumer {
                         : Base64.getDecoder().decode(cleanPayload.replace("\"", ""));
 
                 MediaEvent mediaEvent = objectMapper.readValue(decodedBytes, MediaEvent.class);
-                log.info("Successfully parsed MediaEvent: {}", mediaEvent);
+                log.info("Parsed MediaEvent id: {}, advertId: {}, type: {}", mediaEvent.id(), mediaEvent.advertId(), mediaEvent.type());
 
                 videoService.processMedia(mediaEvent);
             } catch (Exception e) {

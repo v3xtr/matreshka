@@ -11,8 +11,9 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import org.springframework.security.access.AccessDeniedException;
-import jakarta.persistence.EntityNotFoundException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ConflictException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 
 import java.util.UUID;
 
@@ -28,7 +29,7 @@ public class ReviewService implements IReviewService {
     @Transactional
     public void createReview(ReviewRequestDTO reviewRequestDTO) {
         UserEntity targetUser = userRepo.findById(reviewRequestDTO.targetUserId())
-                .orElseThrow(() -> new EntityNotFoundException("Пользователь не найден"));
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
         ReviewEntity review = reviewMapper.toEntity(reviewRequestDTO, targetUser);
 
@@ -51,14 +52,14 @@ public class ReviewService implements IReviewService {
     public void replyToReview(UUID reviewId, String currentUserId, String replyText) {
 
         ReviewEntity reviewEntity = reviewRepo.findById(reviewId)
-                .orElseThrow(() -> new EntityNotFoundException("Отзыв не найден"));
+                .orElseThrow(() -> new NotFoundException("Отзыв не найден"));
 
         if (!reviewEntity.getTargetUser().getId().equals(currentUserId)) {
-            throw new AccessDeniedException("Вы не можете отвечать на чужие отзывы");
+            throw new ForbiddenException("Вы не можете отвечать на чужие отзывы");
         }
 
         if (Boolean.TRUE.equals(reviewEntity.getIsReplied())) {
-            throw new IllegalStateException("Вы уже ответили на этот отзыв");
+            throw new ConflictException("Вы уже ответили на этот отзыв");
         }
 
         reviewEntity.setOwnerReply(replyText);

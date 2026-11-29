@@ -88,7 +88,7 @@ public class ProductsService implements IProductsService {
             ));
 
         } catch (NotFoundException e) {
-            log.error("Товар не найден", e);
+            log.error("Advert not found", e);
             throw new NotFoundException("Товар не найден");
         } catch (Exception e) {
             log.error("Error creating advert", e);
@@ -110,7 +110,7 @@ public class ProductsService implements IProductsService {
                 .orElseThrow(() -> new NotFoundException("Объявление не найдено"));
 
         if (!existing.getUserId().equals(userId)) {
-            throw new ForbiddenException("У тебя нет прав на данное действие");
+            throw new ForbiddenException("Нет прав на это действие");
         }
 
         advertEntityMapper.toEntity(advertRequestDTO, existing);
@@ -248,7 +248,7 @@ public class ProductsService implements IProductsService {
                 .orElseThrow(() -> new NotFoundException("Объявление не найдено"));
 
         if (!advert.getUserId().equals(userId)) {
-            throw new ForbiddenException("У тебя нет прав на данное действие");
+            throw new ForbiddenException("Нет прав на это действие");
         }
 
         advertRepo.delete(advert);

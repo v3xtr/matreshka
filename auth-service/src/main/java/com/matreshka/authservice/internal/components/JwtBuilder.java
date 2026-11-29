@@ -50,8 +50,8 @@ public class JwtBuilder {
             String userId = extractUserId(claims);
             return createToken(userId, authProperties.access(), ACCESS_TOKEN_TTL_MILLIS);
         } catch (JwtException e) {
-            log.error("[JWT] Refresh token verification failed: {}", e.getMessage());
-            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
+            log.error("[JWT] Refresh token verification failed: {}", e.getClass().getSimpleName());
+            throw new UnauthorizedException("Пожалуйста, авторизуйтесь");
         }
     }
 
@@ -59,7 +59,7 @@ public class JwtBuilder {
         try {
             return extractUserId(parseClaims(refreshToken, authProperties.refresh()));
         } catch (JwtException e) {
-            log.error("[JWT] Failed to extract userId from refresh token: {}", e.getMessage());
+            log.error("[JWT] Failed to extract userId from refresh token: {}", e.getClass().getSimpleName());
             return null;
         }
     }

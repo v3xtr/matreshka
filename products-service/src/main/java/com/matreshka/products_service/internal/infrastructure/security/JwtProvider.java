@@ -29,7 +29,7 @@ public class JwtProvider implements IJwtProvider {
             parseClaims(token);
             return true;
         } catch (Exception e) {
-            log.error("[JwtProvider] Token validation failed: {}", e.getMessage());
+            log.warn("[JwtProvider] Token validation failed: {}", e.getClass().getSimpleName());
             return false;
         }
     }
@@ -40,7 +40,7 @@ public class JwtProvider implements IJwtProvider {
             Claims claims = parseClaims(token);
             return claims.get("id", String.class);
         } catch (JwtException e) {
-            log.error("[JwtProvider] Failed to extract userId: {}", e.getMessage());
+            log.warn("[JwtProvider] Failed to extract userId: {}", e.getClass().getSimpleName());
             return null;
         }
     }

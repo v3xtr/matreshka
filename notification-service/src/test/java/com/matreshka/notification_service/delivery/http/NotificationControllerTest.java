@@ -88,7 +88,19 @@ class NotificationControllerTest {
         authenticate("u1");
 
         mockMvc.perform(post("/api/notifications").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\" \"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный запрос"));
+
+        verify(notificationService, never()).saveToken(anyString(), any());
+    }
+
+    @Test
+    void postWithMalformedJsonIsBadRequest() throws Exception {
+        authenticate("u1");
+
+        mockMvc.perform(post("/api/notifications").contentType(MediaType.APPLICATION_JSON).content("{\"token\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный запрос"));
 
         verify(notificationService, never()).saveToken(anyString(), any());
     }
@@ -102,7 +114,7 @@ class NotificationControllerTest {
 
         mockMvc.perform(get("/api/notifications"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Внутряняя Ошибка Сервера"))
+                .andExpect(jsonPath("$.message").value("Внутренняя ошибка сервера"))
                 .andExpect(jsonPath("$.traceId").doesNotExist())
                 .andExpect(jsonPath("$.spanId").doesNotExist())
                 .andExpect(header().doesNotExist("traceparent"))

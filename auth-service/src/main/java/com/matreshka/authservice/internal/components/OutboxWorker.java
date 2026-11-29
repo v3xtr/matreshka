@@ -30,7 +30,7 @@ public class OutboxWorker {
 
         if (entities.isEmpty()) return;
 
-        log.info("Обработка {} событий из Outbox", entities.size());
+        log.info("Processing {} Outbox events", entities.size());
 
         for (OutboxEventEntity entity : entities) {
             try {
@@ -43,9 +43,9 @@ public class OutboxWorker {
                 entity.setProcessed(true);
                 outboxEventRepository.save(entity);
 
-                log.info("Событие {} успешно отправлено в топик {}", entity.getId(), outboxTopic.topic());
+                log.info("Event {} sent to topic {}", entity.getId(), outboxTopic.topic());
             } catch (Exception e) {
-                log.error("Критическая ошибка при отправке события {}: ", entity.getId(), e);
+                log.error("Critical error while sending event {}: ", entity.getId(), e);
             }
         }
     }

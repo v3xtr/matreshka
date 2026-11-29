@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 public class VideoConverter implements IVideoConverter {
 
     public File convert(File inputFile) {
-        log.info("Начало конвертации: {}", inputFile.getName());
+        log.info("Starting conversion: {}", inputFile.getName());
         File outputFile = new File(inputFile.getParent(), "output_" + inputFile.getName());
 
         try {
@@ -21,17 +21,17 @@ public class VideoConverter implements IVideoConverter {
 
             if (!process.waitFor(10, TimeUnit.MINUTES)) {
                 process.destroyForcibly();
-                throw new RuntimeException("Таймаут FFmpeg при конвертации " + inputFile.getName());
+                throw new RuntimeException("FFmpeg timed out converting " + inputFile.getName());
             }
 
             if (process.exitValue() != 0) {
-                throw new RuntimeException("Ошибка FFmpeg при конвертации " + inputFile.getName());
+                throw new RuntimeException("FFmpeg failed converting " + inputFile.getName());
             }
 
-            log.info("Конвертация завершена: {}", outputFile.getName());
+            log.info("Conversion finished: {}", outputFile.getName());
             return outputFile;
         } catch (Exception e) {
-            log.error("Критическая ошибка конвертации", e);
+            log.error("Conversion failed", e);
             outputFile.delete();
             throw new RuntimeException(e);
         }

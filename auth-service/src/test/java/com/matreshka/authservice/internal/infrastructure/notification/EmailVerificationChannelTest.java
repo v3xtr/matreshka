@@ -36,7 +36,7 @@ class EmailVerificationChannelTest {
         assertThat(message.getValue().getFrom()).isEqualTo("noreply@matreshka.ru");
         assertThat(message.getValue().getTo()).containsExactly("user@mail.ru");
         assertThat(message.getValue().getSubject()).isEqualTo(EmailVerificationChannel.SUBJECT);
-        assertThat(message.getValue().getText()).contains("123456", "valid for 5 minutes");
+        assertThat(message.getValue().getText()).contains("123456", "действителен 5 минут");
         assertThat(channel.type()).isEqualTo(VerificationType.EMAIL);
     }
 

@@ -10,9 +10,9 @@ import com.matreshka.profile_service.delivery.http.dto.UserResponseDTO;
 import com.matreshka.profile_service.delivery.http.dto.UserUpdateRequestDTO;
 import com.matreshka.profile_service.internal.configs.SecurityConfig;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.persistence.ROLE;
 import com.matreshka.profile_service.internal.infrastructure.security.port.IJwtProvider;
-import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,9 +23,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -45,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,6 +65,8 @@ class ProfileControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private AccessDeniedHandler accessDeniedHandler;
 
     @MockitoBean
     private IProfileService profileService;
@@ -108,18 +114,18 @@ class ProfileControllerTest {
     void getProfileNotFoundHidesTraceContextFromClientButLogsIt(CapturedOutput output) throws Exception {
         MDC.put("traceId", "trace-1");
         MDC.put("spanId", "span-1");
-        when(profileService.getProfile("missing", "anonymousUser")).thenThrow(new EntityNotFoundException("User not found"));
+        when(profileService.getProfile("missing", "anonymousUser")).thenThrow(new NotFoundException("Пользователь не найден"));
 
         mockMvc.perform(get("/api/profile/missing"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("User not found"))
+                .andExpect(jsonPath("$.message").value("Пользователь не найден"))
                 .andExpect(jsonPath("$.traceId").doesNotExist())
                 .andExpect(jsonPath("$.spanId").doesNotExist())
                 .andExpect(header().doesNotExist("X-Trace-Id"))
                 .andExpect(header().doesNotExist("traceparent"))
                 .andExpect(header().doesNotExist("b3"));
 
-        assertThat(output).contains("[profile-service,trace-1,span-1]").contains("Not found exception: User not found");
+        assertThat(output).contains("[profile-service,trace-1,span-1]").contains("Not found exception: Пользователь не найден");
     }
 
     @Test
@@ -139,13 +145,13 @@ class ProfileControllerTest {
 
     @Test
     void updateEmployeeForbiddenReturns403() throws Exception {
-        doThrow(new ForbiddenException("Доступ запрещен")).when(profileService).updateEmployee(eq("u1"), any());
+        doThrow(new ForbiddenException("Доступ запрещён")).when(profileService).updateEmployee(eq("u1"), any());
 
         mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"id\":\"7\",\"name\":\"Petr\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Доступ запрещен"));
+                .andExpect(jsonPath("$.message").value("Доступ запрещён"));
     }
 
     @Test
@@ -281,7 +287,7 @@ class ProfileControllerTest {
     @Test
     void replyToForeignReviewReturns403() throws Exception {
         UUID reviewId = UUID.randomUUID();
-        doThrow(new AccessDeniedException("Вы не можете отвечать на чужие отзывы"))
+        doThrow(new ForbiddenException("Вы не можете отвечать на чужие отзывы"))
                 .when(reviewService).replyToReview(reviewId, "u1", "thanks");
 
         mockMvc.perform(patch("/api/profile/reviews/{id}/reply", reviewId).cookie(TOKEN)
@@ -294,16 +300,26 @@ class ProfileControllerTest {
     @Test
     void anonymousWritesAreRejected() throws Exception {
         mockMvc.perform(put("/api/profile/update").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
         mockMvc.perform(post("/api/profile/add-employee").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
         mockMvc.perform(put("/api/profile/update-employee").contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"1\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
         mockMvc.perform(post("/api/profile/reviews").contentType(MediaType.APPLICATION_JSON).content("{\"targetUserId\":\"u2\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
         mockMvc.perform(patch("/api/profile/reviews/{id}/reply", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"replyText\":\"x\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
 
         verifyNoInteractions(profileService, reviewService, brokerProducer);
     }
@@ -314,9 +330,22 @@ class ProfileControllerTest {
 
         mockMvc.perform(put("/api/profile/update").cookie(new Cookie("access_token", "bad"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
 
         verifyNoInteractions(profileService);
+    }
+
+    @Test
+    void accessDeniedHandlerWritesRussianJson() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        accessDeniedHandler.handle(new MockHttpServletRequest(), response, new AccessDeniedException("Access Denied"));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentType()).isEqualTo("application/json;charset=UTF-8");
+        assertThat(response.getContentAsString()).isEqualTo("{\"message\":\"Доступ запрещён\"}");
     }
 
     private static UserResponseDTO profile(String id, boolean editable) {

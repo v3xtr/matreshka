@@ -39,7 +39,7 @@ public class FirebasePushNotificationSender implements IPushNotificationSender {
         firebaseUtils.toCompletableFuture(FirebaseMessaging.getInstance().sendAsync(message))
                 .thenAccept(id -> log.info("Push delivered to: {}", id))
                 .exceptionally(ex -> {
-                    log.error("Ошибка отправки пуша: {}", ex.getMessage());
+                    log.error("Failed to send push: {}", ex.getMessage());
                     Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
                     if (cause instanceof FirebaseMessagingException fme
                             && fme.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED) {

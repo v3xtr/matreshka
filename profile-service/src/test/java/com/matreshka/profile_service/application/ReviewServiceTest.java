@@ -1,18 +1,19 @@
 package com.matreshka.profile_service.application;
 
 import com.matreshka.profile_service.delivery.http.dto.ReviewRequestDTO;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ConflictException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IReviewMapper;
 import com.matreshka.profile_service.internal.infrastructure.persistence.ReviewEntity;
 import com.matreshka.profile_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.profile_service.internal.repo.IReviewRepo;
 import com.matreshka.profile_service.internal.repo.IUserRepo;
-import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -72,7 +73,7 @@ class ReviewServiceTest {
         when(userRepo.findById("u1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reviewService.createReview(new ReviewRequestDTO("u1", "a1", 5, "x")))
-                .isInstanceOf(EntityNotFoundException.class);
+                .isInstanceOf(NotFoundException.class);
         verify(reviewRepo, never()).save(any());
     }
 
@@ -93,7 +94,7 @@ class ReviewServiceTest {
         when(reviewRepo.findById(reviewId)).thenReturn(Optional.of(reviewFor("u1", false)));
 
         assertThatThrownBy(() -> reviewService.replyToReview(reviewId, "u2", "x"))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(ForbiddenException.class);
         verify(reviewRepo, never()).save(any());
     }
 
@@ -102,7 +103,7 @@ class ReviewServiceTest {
         when(reviewRepo.findById(reviewId)).thenReturn(Optional.of(reviewFor("u1", true)));
 
         assertThatThrownBy(() -> reviewService.replyToReview(reviewId, "u1", "x"))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(ConflictException.class);
     }
 
     @Test
@@ -110,7 +111,7 @@ class ReviewServiceTest {
         when(reviewRepo.findById(reviewId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reviewService.replyToReview(reviewId, "u1", "x"))
-                .isInstanceOf(EntityNotFoundException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     private static ReviewEntity reviewFor(String ownerId, boolean replied) {

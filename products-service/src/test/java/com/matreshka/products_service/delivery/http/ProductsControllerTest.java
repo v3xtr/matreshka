@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -108,7 +109,8 @@ class ProductsControllerTest {
         when(productsService.search(any())).thenThrow(new IOException("boom"));
 
         mvc.perform(post("/api/adverts/search").contentType(MediaType.APPLICATION_JSON).content("{\"take\":10}"))
-                .andExpect(status().isUnauthorized())
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.message").value("Ошибка внешнего сервиса"))
                 .andExpect(jsonPath("$.traceId").doesNotExist())
                 .andExpect(jsonPath("$.spanId").doesNotExist())
                 .andExpect(header().doesNotExist("X-Trace-Id"))
@@ -125,5 +127,44 @@ class ProductsControllerTest {
                 .andExpect(header().doesNotExist("X-Trace-Id"))
                 .andExpect(header().doesNotExist("traceparent"));
         verifyNoInteractions(productsService);
+    }
+
+    @Test
+    void unexpectedExceptionReturnsGenericMessage() throws Exception {
+        when(productsService.getOne(id)).thenThrow(new IllegalStateException("db password leaked"));
+
+        mvc.perform(get("/api/adverts/{id}", id))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Внутренняя ошибка сервера"));
+    }
+
+    @Test
+    void malformedJsonReturns400() throws Exception {
+        mvc.perform(post("/api/adverts").contentType(MediaType.APPLICATION_JSON).content("{bad"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный запрос"));
+        verifyNoInteractions(productsService);
+    }
+
+    @Test
+    void nonUuidIdReturns400() throws Exception {
+        mvc.perform(get("/api/adverts/{id}", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный запрос"));
+        verifyNoInteractions(productsService);
+    }
+
+    @Test
+    void unsupportedMethodReturns405() throws Exception {
+        mvc.perform(put("/api/adverts/{id}", id))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.message").value("Метод не поддерживается"));
+    }
+
+    @Test
+    void unsupportedMediaTypeReturns415() throws Exception {
+        mvc.perform(post("/api/adverts").contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.message").value("Неподдерживаемый формат данных"));
     }
 }

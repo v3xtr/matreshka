@@ -26,7 +26,7 @@ public class VerificationRateLimiter {
         long sends = authCacheRepository.incrementCounter(sendKey(normalizedTarget, type), SEND_WINDOW);
 
         if (sends > MAX_SENDS_PER_WINDOW) {
-            log.warn("Превышен лимит запросов кода подтверждения, тип: {}", type);
+            log.warn("Verification code request limit exceeded, type: {}", type);
             throw new TooManyRequestsException("Слишком много запросов кода, попробуйте позже");
         }
     }
@@ -35,7 +35,7 @@ public class VerificationRateLimiter {
         long attempts = authCacheRepository.incrementCounter(verifyKey(normalizedTarget, type), VERIFY_WINDOW);
 
         if (attempts > MAX_VERIFY_ATTEMPTS) {
-            log.warn("Превышен лимит попыток проверки кода, тип: {}", type);
+            log.warn("Verification code check attempt limit exceeded, type: {}", type);
             throw new TooManyRequestsException("Слишком много попыток ввода кода, попробуйте позже");
         }
     }

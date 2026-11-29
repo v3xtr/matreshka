@@ -56,7 +56,7 @@ public class ProfileController {
             @AuthenticationPrincipal String userId
     ) {
         profileService.updateEmployee(userId, employeeRequestDTO);
-        return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Сотрудник был успешно обнавлен");
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Сотрудник был успешно обновлён");
     }
 
 }

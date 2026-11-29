@@ -31,7 +31,7 @@ public class S3Service implements IS3Service {
 
     @Override
     public File download(String s3Key) {
-        log.info("Скачивание файла {} из S3...", s3Key);
+        log.info("Downloading file {} from S3...", s3Key);
 
         File tempFile;
 
@@ -47,13 +47,13 @@ public class S3Service implements IS3Service {
 
             return tempFile;
         } catch (IOException e) {
-            throw new RuntimeException("Ошибка при создании временного файла", e);
+            throw new RuntimeException("Failed to create temporary file", e);
         }
     }
 
     @Override
     public String upload(File file) {
-        log.info("Загрузка файла {} в S3...", file.getName());
+        log.info("Uploading file {} to S3...", file.getName());
         String s3Key = "processed/" + UUID.randomUUID() + ".mp4";
 
         var request = PutObjectRequest.builder()
@@ -64,7 +64,7 @@ public class S3Service implements IS3Service {
         s3Client.putObject(request, RequestBody.fromFile(file));
 
         if (file.delete()) {
-            log.info("Временный файл {} удален", file.getName());
+            log.info("Temporary file {} deleted", file.getName());
         }
 
         return s3Key;

@@ -33,9 +33,9 @@ public class OutboxEventListener {
 
             outboxEventRepository.save(outBoxEntity);
 
-            log.info("Outbox запись для топика {} сохранена, агрегат: {}", outboxTopic.topic(), brokerEvent.aggregateId());
+            log.info("Outbox record for topic {} saved, aggregate: {}", outboxTopic.topic(), brokerEvent.aggregateId());
         } catch (Exception e) {
-            log.error("КРИТИЧЕСКАЯ ОШИБКА при создании Outbox записи для агрегата {}: ", brokerEvent.aggregateId(), e);
+            log.error("CRITICAL: failed to create Outbox record for aggregate {}: ", brokerEvent.aggregateId(), e);
             throw new RuntimeException(e);
         }
     }

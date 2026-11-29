@@ -40,6 +40,6 @@ public class AdvertArchiveWorker {
                 LocalDateTime.now()
         )));
 
-        log.info("[AdvertArchiveWorker] Заархивировано {} объявлений", ids.size());
+        log.info("[AdvertArchiveWorker] Archived {} adverts", ids.size());
     }
 }

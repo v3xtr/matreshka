@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record AdvertUpdateRequestDTO(
-        @NotBlank
+        @NotBlank(message = "Укажите id объявления")
         String id,
 
         String title,
