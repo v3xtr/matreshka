@@ -23,7 +23,7 @@ class IMediaMapperTest {
 
         assertThat(entity.getFileName()).isEqualTo("a.mp4");
         assertThat(entity.getFileExtension()).isEqualTo("mp4");
-        assertThat(entity.getCdnUrl()).isEqualTo("https://cdn/a.mp4");
+        assertThat(entity.getCdnUrl()).isNull();
         assertThat(entity.getType()).isEqualTo(MEDIA_TYPE.VIDEOS);
         assertThat(entity.getAdvertId()).isEqualTo("ad1");
     }

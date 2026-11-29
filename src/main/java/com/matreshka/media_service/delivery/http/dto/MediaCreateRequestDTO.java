@@ -9,7 +9,6 @@ public record MediaCreateRequestDTO(
         @NotBlank
         String s3Key,
 
-        @NotBlank
         String url,
 
         @NotBlank

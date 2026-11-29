@@ -25,6 +25,9 @@ public class S3Service implements IS3Service {
     @Value("${aws.s3.bucket.name}")
     private String bucketName;
 
+    @Value("${aws.s3.public-url}")
+    private String publicBaseUrl;
+
     @Override
     public String generatePresignedPutUrl(String key) {
         PutObjectRequest putObjectRequest = PutObjectRequest.builder()
@@ -50,5 +53,10 @@ public class S3Service implements IS3Service {
                 .build();
 
         s3Client.deleteObject(deleteObjectRequest);
+    }
+
+    @Override
+    public String publicUrl(String key) {
+        return publicBaseUrl.replaceAll("/+$", "") + "/" + key;
     }
 }

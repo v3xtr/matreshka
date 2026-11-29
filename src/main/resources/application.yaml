@@ -116,6 +116,7 @@ aws:
     endpoint: ${AWS_S3_ENDPOINT}
     bucket:
       name: ${AWS_S3_BUCKET_NAME}
+    public-url: ${AWS_S3_PUBLIC_URL:${aws.s3.endpoint}/${aws.s3.bucket.name}}
 
 jwt:
   access:

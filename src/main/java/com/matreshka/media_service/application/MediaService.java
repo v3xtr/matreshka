@@ -64,6 +64,10 @@ public class MediaService implements IMediaService {
             throw new BadRequestException("Медиа для создания не передано");
         }
 
+        if (dtos.stream().anyMatch(dto -> !dto.s3Key().startsWith(userId + "/"))) {
+            throw new BadRequestException("Недопустимый ключ файла");
+        }
+
         try {
             UserEntity user = userRepo.findById(userId)
                     .orElseGet(() -> userRepo.save(new UserEntity(userId, null)));
@@ -74,6 +78,7 @@ public class MediaService implements IMediaService {
                         entity.setFileName(UUID.randomUUID().toString());
                         entity.setUser(user);
                         entity.setS3Key(dto.s3Key());
+                        entity.setCdnUrl(s3Service.publicUrl(dto.s3Key()));
                         entity.setPublishedAt(LocalDateTime.now());
                         return entity;
                     })

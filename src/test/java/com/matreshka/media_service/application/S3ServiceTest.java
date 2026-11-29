@@ -35,6 +35,7 @@ class S3ServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(s3Service, "bucketName", "bucket");
+        ReflectionTestUtils.setField(s3Service, "publicBaseUrl", "https://s3/bucket/");
     }
 
     @Test
@@ -50,6 +51,11 @@ class S3ServiceTest {
         assertThat(captor.getValue().signatureDuration()).isEqualTo(Duration.ofMinutes(10));
         assertThat(captor.getValue().putObjectRequest().bucket()).isEqualTo("bucket");
         assertThat(captor.getValue().putObjectRequest().key()).isEqualTo("key");
+    }
+
+    @Test
+    void publicUrlJoinsBaseAndKey() {
+        assertThat(s3Service.publicUrl("u1/videos/a.mp4")).isEqualTo("https://s3/bucket/u1/videos/a.mp4");
     }
 
     @Test

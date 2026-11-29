@@ -90,6 +90,7 @@ class MediaServiceTest {
         when(mediaMapper.toEntity(dto)).thenReturn(new MediaEntity());
         when(mediaRepo.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
         when(mediaMapper.toResponseDTO(any())).thenReturn(responseDTO);
+        when(s3Service.publicUrl("u1/videos/a.mp4")).thenReturn("https://s3/bucket/u1/videos/a.mp4");
 
         List<MediaResponseDTO> result = mediaService.create(List.of(dto), "u1");
 
@@ -99,6 +100,7 @@ class MediaServiceTest {
         MediaEntity saved = captor.getValue().getFirst();
         assertThat(saved.getUser()).isSameAs(user);
         assertThat(saved.getS3Key()).isEqualTo("u1/videos/a.mp4");
+        assertThat(saved.getCdnUrl()).isEqualTo("https://s3/bucket/u1/videos/a.mp4");
         assertThat(saved.getFileName()).isNotBlank();
         assertThat(saved.getPublishedAt()).isNotNull();
         verify(userRepo, never()).save(any());
@@ -106,7 +108,7 @@ class MediaServiceTest {
 
     @Test
     void createRegistersUnknownUser() throws Exception {
-        MediaCreateRequestDTO dto = request("k");
+        MediaCreateRequestDTO dto = request("u2/k");
         when(userRepo.findById("u2")).thenReturn(Optional.empty());
         when(userRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(mediaMapper.toEntity(dto)).thenReturn(new MediaEntity());
@@ -120,8 +122,15 @@ class MediaServiceTest {
     }
 
     @Test
+    void createRejectsKeyOutsideCallersFolder() {
+        assertThatThrownBy(() -> mediaService.create(List.of(request("u2/videos/a.mp4")), "u1"))
+                .isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(mediaRepo);
+    }
+
+    @Test
     void createWrapsPersistenceFailure() {
-        MediaCreateRequestDTO dto = request("k");
+        MediaCreateRequestDTO dto = request("u1/k");
         when(userRepo.findById("u1")).thenReturn(Optional.of(new UserEntity("u1", null)));
         when(mediaMapper.toEntity(dto)).thenReturn(new MediaEntity());
         when(mediaRepo.saveAll(any())).thenThrow(new IllegalStateException("db down"));

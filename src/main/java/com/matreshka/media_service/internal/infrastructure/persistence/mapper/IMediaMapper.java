@@ -11,7 +11,7 @@ import org.mapstruct.ReportingPolicy;
 public interface IMediaMapper {
     @Mapping(target = "fileName", source = "filename")
     @Mapping(target = "fileExtension", source = "extension")
-    @Mapping(source = "url", target = "cdnUrl")
+    @Mapping(target = "cdnUrl", ignore = true)
     @Mapping(target = "description", source = "description")
     @Mapping(target = "title", source = "title")
     MediaEntity toEntity(MediaCreateRequestDTO dto);
