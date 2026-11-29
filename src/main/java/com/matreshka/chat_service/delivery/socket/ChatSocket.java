@@ -75,15 +75,15 @@ public class ChatSocket {
     @MessageExceptionHandler({NotFoundException.class, ForbiddenException.class})
     @SendToUser(destinations = "/queue/errors", broadcast = false)
     public ErrorResponse handleRejected(RuntimeException e) {
-        log.warn("STOMP сообщение отклонено: {}", e.getMessage());
+        log.warn("STOMP message rejected: {}", e.getMessage());
         return new ErrorResponse(e.getMessage());
     }
 
     @MessageExceptionHandler
     @SendToUser(destinations = "/queue/errors", broadcast = false)
     public ErrorResponse handleException(Exception e) {
-        log.error("Внутряняя ошибка сервера", e);
-        return new ErrorResponse("Внутряняя ошибка сервера");
+        log.error("Internal server error while handling STOMP message", e);
+        return new ErrorResponse("Внутренняя ошибка сервера");
     }
 
     private String extractUserId(SimpMessageHeaderAccessor headerAccessor) {

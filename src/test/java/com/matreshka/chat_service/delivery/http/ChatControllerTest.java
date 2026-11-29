@@ -15,12 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -40,6 +45,8 @@ class ChatControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private AccessDeniedHandler accessDeniedHandler;
     @MockitoBean
     private IChatService chatService;
     @MockitoBean
@@ -151,8 +158,27 @@ class ChatControllerTest {
 
         mockMvc.perform(patch("/api/chat/messages/m1/read").param("roomId", "a:b").cookie(authCookie()))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Внутряняя ошибка сервера"))
+                .andExpect(jsonPath("$.message").value("Внутренняя ошибка сервера"))
                 .andExpect(jsonPath("$.traceId").doesNotExist())
                 .andExpect(jsonPath("$.spanId").doesNotExist());
+    }
+
+    @Test
+    void unauthenticatedRequestToProtectedPathReturns401() throws Exception {
+        mockMvc.perform(get("/protected"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.message").value("Требуется авторизация"));
+    }
+
+    @Test
+    void accessDeniedHandlerWritesRussianJson() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        accessDeniedHandler.handle(new MockHttpServletRequest(), response, new AccessDeniedException("Access Denied"));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentType()).isEqualTo("application/json;charset=UTF-8");
+        assertThat(response.getContentAsString()).isEqualTo("{\"message\":\"Доступ запрещён\"}");
     }
 }

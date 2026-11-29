@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
@@ -51,7 +52,15 @@ class ChatControllerAdviceTest {
         ResponseEntity<ErrorResponse> response = advice.handleException(new IllegalStateException("secret"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(response.getBody()).isEqualTo(new ErrorResponse("Внутряняя ошибка сервера"));
+        assertThat(response.getBody()).isEqualTo(new ErrorResponse("Внутренняя ошибка сервера"));
+    }
+
+    @Test
+    void frameworkExceptionKeepsStatusWithGenericMessage() {
+        ResponseEntity<ErrorResponse> response = advice.handleException(new HttpRequestMethodNotSupportedException("DELETE"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getBody()).isEqualTo(new ErrorResponse("Метод не поддерживается"));
     }
 
     @Test

@@ -119,6 +119,6 @@ class ChatSocketErrorRoutingTest {
 
         handler.handleMessage(send("a:b", "a"));
 
-        assertThat(payload(singleBrokerMessage())).isEqualTo(new ErrorResponse("Внутряняя ошибка сервера"));
+        assertThat(payload(singleBrokerMessage())).isEqualTo(new ErrorResponse("Внутренняя ошибка сервера"));
     }
 }
