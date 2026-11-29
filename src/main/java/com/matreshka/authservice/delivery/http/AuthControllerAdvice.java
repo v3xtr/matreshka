@@ -10,8 +10,17 @@ import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
@@ -56,7 +65,7 @@ public class AuthControllerAdvice {
     public ResponseEntity<ErrorResponse> handleExternalServiceException(ExternalServiceException e) {
         log.error("External service exception: ", e);
 
-        return error(HttpStatus.BAD_GATEWAY, e.getMessage(), "EXTERNAL_SERVICE_UNAVAILABLE");
+        return error(HttpStatus.BAD_GATEWAY, "Ошибка внешнего сервиса", "EXTERNAL_SERVICE_UNAVAILABLE");
     }
 
     @ExceptionHandler(RuntimeException.class)
@@ -70,7 +79,56 @@ public class AuthControllerAdvice {
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException e) {
         log.error("Illegal argument exception: {}", e.getMessage());
 
-        return error(HttpStatus.BAD_REQUEST, e.getMessage(), "ILLEGAL_ARGUMENT");
+        return error(HttpStatus.BAD_REQUEST, "Некорректный запрос", "ILLEGAL_ARGUMENT");
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
+        log.warn("Validation failed: {}", e.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getField)
+                .collect(Collectors.joining(", ")));
+
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .distinct()
+                .collect(Collectors.joining("; "));
+
+        return error(HttpStatus.BAD_REQUEST, message.isBlank() ? "Некорректный запрос" : message, "BAD_REQUEST");
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, ServletRequestBindingException.class})
+    public ResponseEntity<ErrorResponse> handleMalformedRequest(Exception e) {
+        log.warn("Malformed request: {}", e.getClass().getSimpleName());
+
+        return error(HttpStatus.BAD_REQUEST, "Некорректный запрос", "BAD_REQUEST");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        log.warn("Method not supported: {}", e.getMessage());
+
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "Метод не поддерживается", "METHOD_NOT_ALLOWED");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
+        log.warn("Media type not supported: {}", e.getMessage());
+
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Неподдерживаемый формат данных", "UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException e) {
+        log.warn("Resource not found: {}", e.getMessage());
+
+        return error(HttpStatus.NOT_FOUND, "Не найдено", "NOT_FOUND");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleException(Exception e) {
+        log.error("Unhandled exception: ", e);
+
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера", "INTERNAL_SERVER_ERROR");
     }
 
     private static ResponseEntity<ErrorResponse> error(HttpStatus httpStatus, String message, String status) {

@@ -55,13 +55,13 @@ public class AuthController {
     @PostMapping("/sendmail")
     public ResponseEntity<String> sendMail(@Valid @RequestBody SendMailRequest sendMailRequestDTO) {
         notificationService.sendMail(sendMailRequestDTO.email());
-        return ResponseEntity.ok("Mail sent");
+        return ResponseEntity.ok("Письмо отправлено");
     }
 
     @PostMapping("/sendsms")
     public ResponseEntity<String> sendSms(@Valid @RequestBody SendSmsRequest sendSmsRequestDTO) {
         notificationService.sendSms(sendSmsRequestDTO.phone());
-        return ResponseEntity.ok("SMS sent");
+        return ResponseEntity.ok("SMS отправлено");
     }
 
     @PostMapping("/check-code")

@@ -27,7 +27,7 @@ public class VerificationService implements VerificationUseCase {
     public boolean verifyCode(String to, String code, VerificationType type){
         String target = type.normalize(to);
 
-        log.info("[AUTH-SERVICE] Проверка кода подтверждения, тип: {}", type);
+        log.info("[AUTH-SERVICE] Checking verification code, type: {}", type);
 
         rateLimiter.checkVerifyAllowed(target, type);
 

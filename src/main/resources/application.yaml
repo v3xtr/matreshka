@@ -95,9 +95,9 @@ spring:
       read-timeout: 10s
   web:
     error:
-      include-message: always
+      include-message: never
       include-stacktrace: never
-      include-binding-errors: always
+      include-binding-errors: never
 
 server:
   port: 8000

@@ -10,6 +10,7 @@ import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
 import com.matreshka.authservice.internal.configs.PasswordConfig;
+import com.matreshka.authservice.internal.exceptions.BadRequestException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
@@ -46,7 +47,7 @@ public class AuthService implements AuthUseCase {
         String email = VerificationType.EMAIL.normalize(registerUserRequestDTO.email());
         String phone = VerificationType.SMS.normalize(registerUserRequestDTO.phone());
 
-        log.info("[AUTH-SERVICE] Регистрация пользователя с email: '{}'", email);
+        log.info("[AUTH-SERVICE] Registering new user");
 
         userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
             throw new ConflictException("Пользователь уже существует");
@@ -90,16 +91,15 @@ public class AuthService implements AuthUseCase {
     @Override
     public AuthenticationResult<LoginUserResponse> login(LoginUserRequest loginUserRequestDTO) {
         String inputLogin = loginUserRequestDTO.login().trim();
-        log.info("[AUTH-SERVICE] Попытка входа для логина: '{}'", inputLogin);
-
         VerificationType loginType = VerificationType.ofLogin(inputLogin);
+        log.info("[AUTH-SERVICE] Login attempt, type: {}", loginType);
 
         UserEntity userEntity = targetLocator.find(loginType.normalize(inputLogin), loginType).orElseThrow(
-                () -> new UserNotFoundException("Неверные Данные")
+                () -> new UserNotFoundException("Неверные данные")
         );
 
         if (!passwordEncoder.passwordEncoder().matches(loginUserRequestDTO.password(), new String(userEntity.getPassword()))) {
-            throw new IllegalArgumentException("Неверные данные");
+            throw new BadRequestException("Неверные данные");
         }
 
         Map<String, String> tokens = jwtService.generateTokens(userEntity.getId());
@@ -115,14 +115,14 @@ public class AuthService implements AuthUseCase {
         String userId = jwtService.extractUserIdFromRefresh(refreshToken);
 
         if (userId == null) {
-            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
+            throw new UnauthorizedException("Пожалуйста, авторизуйтесь");
         }
 
         String storedRefreshToken = authCacheRepository.findRefreshToken(userId);
 
         if (storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)) {
-            log.warn("[AUTH-SERVICE] Предъявлен refresh-токен, которого нет в хранилище, пользователь: {}", userId);
-            throw new UnauthorizedException("Пожалуйста авторизуйтесь");
+            log.warn("[AUTH-SERVICE] Refresh token not found in store, user: {}", userId);
+            throw new UnauthorizedException("Пожалуйста, авторизуйтесь");
         }
 
         return jwtService.refreshAccessTokenByRefresh(refreshToken);

@@ -56,7 +56,7 @@ public class NotificationService implements NotificationUseCase {
         rateLimiter.checkSendAllowed(target, type);
 
         if (targetLocator.find(target, type).isEmpty()) {
-            log.warn("[AUTH-SERVICE] Запрошен код подтверждения для неизвестного адресата, тип: {}", type);
+            log.warn("[AUTH-SERVICE] Verification code requested for unknown target, type: {}", type);
             return;
         }
 
@@ -66,7 +66,7 @@ public class NotificationService implements NotificationUseCase {
         authCacheRepository.saveVerificationCode(target, code, type);
         channel.deliver(target, code);
 
-        log.info("[AUTH-SERVICE] Код подтверждения отправлен, тип: {}", type);
+        log.info("[AUTH-SERVICE] Verification code sent, type: {}", type);
     }
 
     private VerificationChannel channel(VerificationType type) {

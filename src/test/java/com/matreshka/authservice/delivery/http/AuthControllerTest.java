@@ -149,6 +149,21 @@ class AuthControllerTest {
     }
 
     @Test
+    void validationErrorsReturnRussianFieldMessages() throws Exception {
+        mockMvc.perform(post("/api/auth/sendmail").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Email не должен быть пустым"));
+    }
+
+    @Test
+    void malformedBodyDoesNotLeakParserDetails() throws Exception {
+        mockMvc.perform(post("/api/auth/sendmail").contentType(MediaType.APPLICATION_JSON).content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный запрос"));
+    }
+
+    @Test
     void refreshWithoutCookieIsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
 
@@ -191,8 +206,8 @@ class AuthControllerTest {
                 Arguments.of(new UserNotFoundException("missing"), 404, "USER_NOT_FOUND", "missing"),
                 Arguments.of(new UnauthorizedException("login"), 401, "SESSION_EXPIRED", "login"),
                 Arguments.of(new TooManyRequestsException("slow down"), 429, "TOO_MANY_REQUESTS", "slow down"),
-                Arguments.of(new ExternalServiceException("smtp"), 502, "EXTERNAL_SERVICE_UNAVAILABLE", "smtp"),
-                Arguments.of(new IllegalArgumentException("bad"), 400, "ILLEGAL_ARGUMENT", "bad"),
+                Arguments.of(new ExternalServiceException("smtp"), 502, "EXTERNAL_SERVICE_UNAVAILABLE", "Ошибка внешнего сервиса"),
+                Arguments.of(new IllegalArgumentException("bad"), 400, "ILLEGAL_ARGUMENT", "Некорректный запрос"),
                 Arguments.of(new IllegalStateException("secret detail"), 500, "INTERNAL_SERVER_ERROR", "Внутренняя ошибка сервера")
         );
     }
