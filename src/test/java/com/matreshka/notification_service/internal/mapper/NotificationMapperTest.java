@@ -26,18 +26,35 @@ class NotificationMapperTest {
         assertThat(entity.getBody()).isEqualTo("hi");
         assertThat(entity.getUserId()).isEqualTo("u1");
         assertThat(entity.getFromUserId()).isEqualTo("u2");
+        assertThat(entity.getTitle()).isEqualTo("Новое сообщение от u2");
         assertThat(entity.isRead()).isFalse();
     }
 
     @Test
     void authEventMapsReceiverAndMessage() {
-        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now());
+        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now(), null);
 
         NotificationEntity entity = mapper.toEntity(event);
 
         assertThat(entity.getId()).isNull();
         assertThat(entity.getBody()).isEqualTo("welcome");
         assertThat(entity.getUserId()).isEqualTo("u1");
+        assertThat(entity.getTitle()).isEqualTo(AuthNotificationEvent.SYSTEM_TITLE);
+        assertThat(entity.isRead()).isFalse();
+    }
+
+    @Test
+    void authEventWithoutSenderMapsToSystemSender() {
+        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now(), null);
+
+        assertThat(mapper.toEntity(event).getFromUserId()).isEqualTo(AuthNotificationEvent.SYSTEM_SENDER_ID);
+    }
+
+    @Test
+    void authEventWithSenderKeepsSender() {
+        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now(), "u2");
+
+        assertThat(mapper.toEntity(event).getFromUserId()).isEqualTo("u2");
     }
 
     @Test

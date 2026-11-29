@@ -1,6 +1,6 @@
 package com.matreshka.notification_service.internal.repo.cache;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.matreshka.notification_service.internal.models.ChatNotificationEvent;
 import com.matreshka.notification_service.internal.repo.cache.port.INotificationCacheRepo;
 import lombok.RequiredArgsConstructor;
