@@ -3,16 +3,21 @@ package com.matreshka.chat_service.delivery.socket;
 import com.matreshka.chat_service.application.port.IChatService;
 import com.matreshka.chat_service.delivery.broker.BrokerProducer;
 import com.matreshka.chat_service.delivery.broker.dto.NotificationEvent;
+import com.matreshka.chat_service.delivery.http.dto.ErrorResponse;
 import com.matreshka.chat_service.delivery.http.dto.MessageResponseDTO;
 import com.matreshka.chat_service.delivery.http.dto.SendMessageRequestDTO;
 import com.matreshka.chat_service.internal.components.RoomSubscriptionRegistry;
+import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
+import com.matreshka.chat_service.internal.exceptions.NotFoundException;
 import com.matreshka.chat_service.internal.infrastructure.mapper.IChatMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
+import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
 import java.util.Objects;
@@ -65,6 +70,20 @@ public class ChatSocket {
         String userId = extractUserId(headerAccessor);
 
         subscriptionRegistry.unsubscribeBySession(userId + ":" + roomId);
+    }
+
+    @MessageExceptionHandler({NotFoundException.class, ForbiddenException.class})
+    @SendToUser(destinations = "/queue/errors", broadcast = false)
+    public ErrorResponse handleRejected(RuntimeException e) {
+        log.warn("STOMP сообщение отклонено: {}", e.getMessage());
+        return new ErrorResponse(e.getMessage());
+    }
+
+    @MessageExceptionHandler
+    @SendToUser(destinations = "/queue/errors", broadcast = false)
+    public ErrorResponse handleException(Exception e) {
+        log.error("Внутряняя ошибка сервера", e);
+        return new ErrorResponse("Внутряняя ошибка сервера");
     }
 
     private String extractUserId(SimpMessageHeaderAccessor headerAccessor) {

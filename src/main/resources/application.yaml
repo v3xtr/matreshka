@@ -11,14 +11,14 @@ spring:
       enabled: true
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:place-holder}
-    username: ${SPRING_DATASOURCE_USERNAME:place-holder}
-    password: ${SPRING_DATASOURCE_PASSWORD:place-holder}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -28,15 +28,16 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 0
     locations: classpath:db/migration
 
   data:
     mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI:place-holder}
+      uri: ${SPRING_DATA_MONGODB_URI}
     redis:
       host: ${SPRING_DATA_REDIS_HOST:place-holder}
       port: ${SPRING_DATA_REDIS_PORT:place-holder}
-      password: ${SPRING_DATA_REDIS_PASSWORD:place-holder}
+      password: ${SPRING_DATA_REDIS_PASSWORD}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:kafka-service.default.svc.cluster.local:9092}
@@ -72,7 +73,7 @@ spring:
 
 jwt:
   secrets:
-    access: ${JWT_ACCESS_TOKEN_SECRET:place-holder}
+    access: ${JWT_ACCESS_TOKEN_SECRET}
 
 
 springdoc:

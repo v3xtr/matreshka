@@ -24,6 +24,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -63,6 +64,17 @@ class ChatControllerTest {
                         .content("{\"userA\":\"a\",\"userB\":\"b\",\"productId\":\"11111111-1111-1111-1111-111111111111\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(content().string("a:b"));
+    }
+
+    @Test
+    void malformedJsonReturns400ErrorBody() throws Exception {
+        mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userA\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный формат запроса"));
+
+        verifyNoInteractions(chatService);
     }
 
     @Test

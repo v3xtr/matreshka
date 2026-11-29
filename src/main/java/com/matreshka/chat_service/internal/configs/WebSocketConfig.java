@@ -2,6 +2,7 @@ package com.matreshka.chat_service.internal.configs;
 
 import com.matreshka.chat_service.internal.components.JwtHandshakeInterceptor;
 import com.matreshka.chat_service.internal.components.StompObservationInterceptor;
+import com.matreshka.chat_service.internal.components.StompPrincipalInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -20,10 +21,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtHandshakeInterceptor jwtHandshakeInterceptor;
     private final StompObservationInterceptor stompObservationInterceptor;
+    private final StompPrincipalInterceptor stompPrincipalInterceptor;
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(stompObservationInterceptor);
+        registration.interceptors(stompPrincipalInterceptor, stompObservationInterceptor);
     }
 
     @Override
