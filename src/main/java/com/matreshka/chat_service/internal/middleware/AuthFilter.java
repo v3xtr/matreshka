@@ -38,26 +38,23 @@ public class AuthFilter extends OncePerRequestFilter {
         }
 
 
-        log.info("[AuthFilter] Incoming path: {}", path);
+        log.debug("[AuthFilter] Incoming path: {}", path);
 
         String token = null;
         Cookie[] cookies = request.getCookies();
 
         if (cookies != null) {
-            log.info("[AuthFilter] Cookies received: {}", cookies.length);
             for (Cookie c : cookies) {
-                log.info("[AuthFilter] Cookie: name='{}', value='{}'", c.getName(), c.getValue());
+                log.debug("[AuthFilter] Cookie received: {}", c.getName());
                 if ("access_token".equals(c.getName())) {
                     token = c.getValue();
                 }
             }
-        } else {
-            log.warn("[AuthFilter] No cookies at all");
         }
 
         if (token != null && jwtProvider.isValidToken(token)) {
             String userId = jwtProvider.extractUserId(token);
-            log.info("[AuthFilter] Token valid for user {} at {}", userId, path);
+            log.debug("[AuthFilter] Token valid for user {} at {}", userId, path);
 
             var auth = new UsernamePasswordAuthenticationToken(
                     userId,
@@ -68,7 +65,9 @@ public class AuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(auth);
             filterChain.doFilter(request, response);
         } else {
-            log.warn("[AuthFilter] No valid token for {}, token={}", path, token);
+            if (token != null) {
+                log.warn("[AuthFilter] Invalid access token for {}", path);
+            }
             filterChain.doFilter(request, response);
         }
     }

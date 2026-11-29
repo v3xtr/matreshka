@@ -5,6 +5,7 @@ import com.matreshka.chat_service.delivery.broker.dto.NotificationEvent;
 import com.matreshka.chat_service.delivery.http.dto.*;
 import com.matreshka.chat_service.internal.exceptions.ConflictException;
 import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
+import com.matreshka.chat_service.internal.exceptions.NotFoundException;
 import com.matreshka.chat_service.internal.infrastructure.mapper.IChatMapper;
 import com.matreshka.chat_service.internal.infrastructure.mapper.IRoomMapper;
 import com.matreshka.chat_service.internal.infrastructure.persistence.*;
@@ -52,23 +53,23 @@ public class ChatService implements IChatService {
 
     @Override
     public RoomResponseDTO getRoom(String roomId, String userId) {
-        RoomDocument room = roomRepository.findById(roomId).orElse(null);
-        if (room == null) {
-            return null;
-        }
+        RoomDocument room = findRoom(roomId);
         requireParticipant(room, userId);
         return roomMapper.toResponse(room);
     }
 
     @Override
     public NotificationEvent sendMessage(String roomId, SendMessageRequestDTO messageDto, String senderId) {
+        RoomDocument room = findRoom(normalizeRoomId(roomId));
+        requireParticipant(room, senderId);
+
         MessageDocument message = chatMapper.toDocument(messageDto);
         message.setRoomId(roomId);
         message.setSenderId(senderId);
         message.setCreatedAt(LocalDateTime.now());
         messageRepository.save(message);
 
-        String receiverId = getReceiverId(roomId, senderId);
+        String receiverId = receiverOf(room, senderId);
 
         return new NotificationEvent(
                 message.getId(),
@@ -83,17 +84,21 @@ public class ChatService implements IChatService {
 
     @Override
     public void setRead(String roomId, String messageId, String userId) {
-        RoomDocument room = roomRepository.findById(roomId)
-                .orElseThrow(() -> new RuntimeException("Комната не найдена"));
+        RoomDocument room = findRoom(roomId);
         requireParticipant(room, userId);
 
         MessageDocument message = messageRepository
                 .findByIdAndRoomId(messageId, roomId)
-                .orElseThrow(() -> new RuntimeException("Сообщение не найдено"));
+                .orElseThrow(() -> new NotFoundException("Сообщение не найдено"));
 
         message.setIsRead(true);
 
         messageRepository.save(message);
+    }
+
+    private RoomDocument findRoom(String roomId) {
+        return roomRepository.findById(roomId)
+                .orElseThrow(() -> new NotFoundException("Комната не найдена"));
     }
 
     private void requireParticipant(RoomDocument room, String userId) {
@@ -114,12 +119,14 @@ public class ChatService implements IChatService {
     public String getReceiverId(String roomId, String senderId) {
         String normalizedRoomId = normalizeRoomId(roomId);
         log.info("Looking for room with id: '{}'", normalizedRoomId);
-        return roomRepository.findById(normalizedRoomId)
-                .map(room -> room.getParticipants().stream()
-                        .filter(id -> !id.equals(senderId))
-                        .findFirst()
-                        .orElseThrow(() -> new RuntimeException("Второй участник не найден")))
-                .orElseThrow(() -> new RuntimeException("Комната не найдена"));
+        return receiverOf(findRoom(normalizedRoomId), senderId);
+    }
+
+    private String receiverOf(RoomDocument room, String senderId) {
+        return room.getParticipants().stream()
+                .filter(id -> !id.equals(senderId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Второй участник не найден"));
     }
 
     private String normalizeRoomId(String roomId) {

@@ -1,7 +1,9 @@
 package com.matreshka.chat_service.delivery.http;
 
+import com.matreshka.chat_service.delivery.http.dto.ErrorResponse;
 import com.matreshka.chat_service.internal.exceptions.ConflictException;
 import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
+import com.matreshka.chat_service.internal.exceptions.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,20 +15,30 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class ChatControllerAdvice {
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<String> handleException(Exception e){
+    public ResponseEntity<ErrorResponse> handleException(Exception e){
         log.error("Внутряняя ошибка сервера", e);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Внутряняя ошибка сервера");
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Внутряняя ошибка сервера");
     }
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<String> handleConflictException(ConflictException e){
+    public ResponseEntity<ErrorResponse> handleConflictException(ConflictException e){
         log.error("Конфликт", e);
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        return error(HttpStatus.CONFLICT, e.getMessage());
     }
 
     @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<String> handleForbiddenException(ForbiddenException e){
+    public ResponseEntity<ErrorResponse> handleForbiddenException(ForbiddenException e){
         log.warn("Доступ запрещён: {}", e.getMessage());
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        return error(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e){
+        log.warn("Не найдено: {}", e.getMessage());
+        return error(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(new ErrorResponse(message));
     }
 }
