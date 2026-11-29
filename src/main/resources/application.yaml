@@ -30,6 +30,7 @@ spring:
         binder:
           brokers: ${SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS}
           auto-create-topics: true
+          enable-observation: true
           auto-add-partitions: false
           configuration:
             metadata.max.age.ms: 600000
@@ -53,3 +54,16 @@ management:
     web:
       exposure:
         include: health,prometheus,metrics
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      consume: w3c,b3
+      produce: w3c
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
