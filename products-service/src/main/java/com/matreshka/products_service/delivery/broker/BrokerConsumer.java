@@ -1,6 +1,6 @@
 package com.matreshka.products_service.delivery.broker;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.matreshka.products_service.application.port.IUserService;
 import com.matreshka.products_service.application.port.IMediaService;
 import com.matreshka.products_service.delivery.broker.dto.MediaDeleteEvent;
@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.function.Consumer;
 
@@ -36,9 +37,11 @@ public class BrokerConsumer {
         return base64Payload -> {
             log.info("Successfully received base64 payload: {}", base64Payload);
             try {
-                String cleanPayload = base64Payload.replace("\"", "");
+                String cleanPayload = base64Payload.trim();
 
-                byte[] decodedBytes = Base64.getDecoder().decode(cleanPayload);
+                byte[] decodedBytes = cleanPayload.startsWith("{")
+                        ? cleanPayload.getBytes(StandardCharsets.UTF_8)
+                        : Base64.getDecoder().decode(cleanPayload.replace("\"", ""));
 
                 MediaEvent mediaEvent = objectMapper.readValue(decodedBytes, MediaEvent.class);
                 log.info("Successfully parsed MediaEvent: {}", mediaEvent);

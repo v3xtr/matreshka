@@ -2,6 +2,7 @@ package com.matreshka.products_service.delivery.http;
 
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
+import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,11 +17,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -68,6 +71,24 @@ class ProductsControllerTest {
                 .andExpect(jsonPath("$.spanId").doesNotExist())
                 .andExpect(header().doesNotExist("X-Trace-Id"))
                 .andExpect(header().doesNotExist("traceparent"));
+    }
+
+    @Test
+    void deleteMissingAdvertReturns404() throws Exception {
+        doThrow(new NotFoundException("Объявление не найдено")).when(productsService).delete(id, "user-1");
+
+        mvc.perform(delete("/api/adverts/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Объявление не найдено"));
+    }
+
+    @Test
+    void getMissingOrArchivedAdvertReturns404() throws Exception {
+        when(productsService.getOne(id)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/adverts/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Объявление не найдено"));
     }
 
     @Test

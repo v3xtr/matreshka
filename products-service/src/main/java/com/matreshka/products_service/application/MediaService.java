@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -32,7 +34,7 @@ public class MediaService implements IMediaService {
         media.setCdnUrl(event.cdnUrl());
         media.setMimeType(event.mimeType());
         media.setType(event.type());
-        media.setPublishedAt(event.publishedAt());
+        media.setPublishedAt(Optional.ofNullable(event.publishedAt()).orElseGet(LocalDateTime::now));
 
         if (StringUtils.hasText(event.advertId())) {
             UUID advertId;

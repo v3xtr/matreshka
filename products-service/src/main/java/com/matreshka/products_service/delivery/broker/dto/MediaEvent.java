@@ -1,8 +1,11 @@
 package com.matreshka.products_service.delivery.broker.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import java.time.LocalDateTime;
 
 public record MediaEvent(
+        @JsonAlias("videoId")
         String id,
         String fileName,
         String s3Key,

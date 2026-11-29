@@ -1,7 +1,6 @@
 package com.matreshka.products_service.internal.configs;
 
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
-import com.matreshka.products_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.products_service.internal.infrastructure.persistence.AdvertEntity;
 import com.matreshka.products_service.internal.repo.IAdvertRepo;
 import org.junit.jupiter.api.Test;
@@ -10,6 +9,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 class AdvertArchiveWorkerTest {
 
     @Mock IAdvertRepo advertRepo;
-    @Mock IBrokerProducer brokerProducer;
+    @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks AdvertArchiveWorker worker;
 
     private AdvertEntity advert(String owner) {
@@ -43,7 +43,7 @@ class AdvertArchiveWorkerTest {
         worker.archiveExpired();
 
         verify(advertRepo, never()).markAsArchived(any());
-        verifyNoInteractions(brokerProducer);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -58,19 +58,7 @@ class AdvertArchiveWorkerTest {
         assertThat(cutoff.getValue()).isCloseTo(LocalDateTime.now().minusMonths(1), within(1, ChronoUnit.MINUTES));
         verify(advertRepo).markAsArchived(List.of(first.getId(), second.getId()));
         ArgumentCaptor<AdvertNotificationEvent> events = ArgumentCaptor.forClass(AdvertNotificationEvent.class);
-        verify(brokerProducer, times(2)).publishAdvertNotification(events.capture());
+        verify(eventPublisher, times(2)).publishEvent(events.capture());
         assertThat(events.getAllValues()).extracting(AdvertNotificationEvent::receiverId).containsExactly("a", "b");
-    }
-
-    @Test
-    void notificationFailureDoesNotStopOtherNotifications() {
-        AdvertEntity first = advert("a");
-        AdvertEntity second = advert("b");
-        when(advertRepo.findExpiredAdverts(any())).thenReturn(List.of(first, second));
-        doThrow(new IllegalStateException("kafka down")).doNothing().when(brokerProducer).publishAdvertNotification(any());
-
-        worker.archiveExpired();
-
-        verify(brokerProducer, times(2)).publishAdvertNotification(any());
     }
 }

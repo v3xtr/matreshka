@@ -3,12 +3,16 @@ package com.matreshka.products_service.application;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.DeleteRequest;
 import co.elastic.clients.elasticsearch.core.DeleteResponse;
+import co.elastic.clients.elasticsearch.core.SearchRequest;
+import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.util.ObjectBuilder;
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
-import com.matreshka.products_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.products_service.delivery.http.dto.AdvertCreateRequestDTO;
+import com.matreshka.products_service.delivery.http.dto.AdvertGetAdvertResponseDTO;
+import com.matreshka.products_service.delivery.http.dto.AdvertSearchRequestDTO;
 import com.matreshka.products_service.delivery.http.dto.AdvertUpdateRequestDTO;
 import com.matreshka.products_service.delivery.http.dto.FavoriteAdvertResponseDTO;
+import com.matreshka.products_service.delivery.http.dto.UpdateVideoInAdvertRequestDTO;
 import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
@@ -28,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -40,6 +45,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,7 +58,7 @@ class ProductsServiceTest {
     @Mock ElasticsearchClient elasticsearchClient;
     @Mock IAdvertSearchRepo advertSearchRepo;
     @Mock IMediaRepo mediaRepo;
-    @Mock IBrokerProducer brokerProducer;
+    @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks ProductsService service;
 
     private final UUID id = UUID.randomUUID();
@@ -88,22 +94,61 @@ class ProductsServiceTest {
         assertThat(entity.getIsInElastic()).isTrue();
         verify(advertSearchRepo).save(document);
         ArgumentCaptor<AdvertNotificationEvent> event = ArgumentCaptor.forClass(AdvertNotificationEvent.class);
-        verify(brokerProducer).publishAdvertNotification(event.capture());
+        verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().receiverId()).isEqualTo("user-1");
-        assertThat(event.getValue().message()).contains("Bike");
+        assertThat(event.getValue().message()).isEqualTo("Ваше объявление \"Bike\" опубликовано");
     }
 
     @Test
-    void createSurvivesNotificationFailure() {
-        AdvertCreateRequestDTO dto = mock(AdvertCreateRequestDTO.class);
-        AdvertEntity entity = advert(null);
-        when(advertEntityMapper.toEntity(dto)).thenReturn(entity);
-        when(advertRepo.save(entity)).thenReturn(entity);
-        doThrow(new IllegalStateException("kafka down")).when(brokerProducer).publishAdvertNotification(any());
+    void getOneIgnoresArchivedAdverts() {
+        when(advertRepo.findByIdAndIsArchivedFalse(id)).thenReturn(Optional.empty());
 
-        service.create("user-1", dto);
+        assertThat(service.getOne(id)).isEmpty();
+        verify(advertRepo, never()).findById(any());
+    }
 
-        assertThat(entity.getIsInElastic()).isTrue();
+    @Test
+    void getOneMapsActiveAdvert() {
+        AdvertEntity existing = advert("owner");
+        AdvertGetAdvertResponseDTO dto = mock(AdvertGetAdvertResponseDTO.class);
+        when(advertRepo.findByIdAndIsArchivedFalse(id)).thenReturn(Optional.of(existing));
+        when(advertEntityMapper.toResponseDTO(existing)).thenReturn(dto);
+
+        assertThat(service.getOne(id)).contains(dto);
+    }
+
+    @Test
+    void getUserAdvertsQueriesOnlyActiveAdverts() {
+        AdvertEntity existing = advert("user-1");
+        AdvertGetAdvertResponseDTO dto = mock(AdvertGetAdvertResponseDTO.class);
+        when(advertRepo.findAdvertsByUserIdAndIsArchivedFalse("user-1")).thenReturn(List.of(existing));
+        when(advertEntityMapper.toResponseDTO(existing)).thenReturn(dto);
+
+        assertThat(service.getUserAdverts("user-1")).containsExactly(dto);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchExcludesArchivedAdverts() throws IOException {
+        AdvertSearchRequestDTO dto = mock(AdvertSearchRequestDTO.class);
+        when(dto.take()).thenReturn(10);
+        when(elasticsearchClient.search(any(Function.class), eq(AdvertDocument.class)))
+                .thenReturn(SearchResponse.of(r -> r
+                        .took(1)
+                        .timedOut(false)
+                        .shards(sh -> sh.total(1).successful(1).failed(0))
+                        .hits(h -> h.hits(List.of()))));
+
+        service.search(dto);
+
+        ArgumentCaptor<Function<SearchRequest.Builder, ObjectBuilder<SearchRequest>>> fn = ArgumentCaptor.forClass(Function.class);
+        verify(elasticsearchClient).search(fn.capture(), eq(AdvertDocument.class));
+        SearchRequest request = fn.getValue().apply(new SearchRequest.Builder()).build();
+        assertThat(request.query().bool().mustNot())
+                .anySatisfy(q -> {
+                    assertThat(q.term().field()).isEqualTo("isArchived");
+                    assertThat(q.term().value().booleanValue()).isTrue();
+                });
     }
 
     @Test
@@ -116,7 +161,7 @@ class ProductsServiceTest {
         assertThatThrownBy(() -> service.create("user-1", dto))
                 .isInstanceOf(RuntimeException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(advertSearchRepo, brokerProducer);
+        verifyNoInteractions(advertSearchRepo, eventPublisher);
     }
 
     @Test
@@ -198,6 +243,25 @@ class ProductsServiceTest {
     }
 
     @Test
+    void updateVideoIdMissingAdvertPropagatesNotFound() {
+        UpdateVideoInAdvertRequestDTO dto = mock(UpdateVideoInAdvertRequestDTO.class);
+        when(dto.id()).thenReturn(id);
+        when(advertRepo.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateVideoId(dto, "user-1")).isExactlyInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void updateVideoIdByStrangerPropagatesForbidden() {
+        UpdateVideoInAdvertRequestDTO dto = mock(UpdateVideoInAdvertRequestDTO.class);
+        when(dto.id()).thenReturn(id);
+        when(advertRepo.findById(id)).thenReturn(Optional.of(advert("owner")));
+
+        assertThatThrownBy(() -> service.updateVideoId(dto, "intruder")).isExactlyInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(mediaRepo);
+    }
+
+    @Test
     void addFavoriteAddsOnlyOnce() {
         AdvertEntity existing = advert("owner");
         UserEntity user = UserEntity.builder().id("user-1").build();
@@ -240,6 +304,20 @@ class ProductsServiceTest {
         service.removeFavorite("user-1", id);
 
         verify(userRepo, never()).save(any());
+    }
+
+    @Test
+    void getFavoritesSkipsArchivedAdverts() {
+        AdvertEntity active = advert("owner");
+        AdvertEntity archived = advert("owner");
+        archived.setIsArchived(true);
+        FavoriteAdvertResponseDTO dto = mock(FavoriteAdvertResponseDTO.class);
+        UserEntity user = UserEntity.builder().id("user-1").favoriteAdverts(List.of(active, archived)).build();
+        when(userRepo.findById("user-1")).thenReturn(Optional.of(user));
+        when(userMapper.toFavoriteAdvertResponseDTO(active)).thenReturn(dto);
+
+        assertThat(service.getFavorites("user-1")).containsExactly(dto);
+        verify(userMapper, never()).toFavoriteAdvertResponseDTO(archived);
     }
 
     @Test

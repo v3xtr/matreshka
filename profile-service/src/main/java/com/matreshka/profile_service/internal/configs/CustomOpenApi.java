@@ -1,7 +1,9 @@
 package com.matreshka.profile_service.internal.configs;
 
+import com.fasterxml.jackson.databind.JavaType;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverter;
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.servers.Server;
@@ -41,11 +43,14 @@ public class CustomOpenApi {
     @Bean
     public ModelConverter jsonNullableConverter() {
         return (type, context, chain) -> {
-            if (type.getType().getTypeName().contains("JsonNullable")) {
-                AnnotatedType innerType = new AnnotatedType(type.getType()).resolveAsRef(false);
+            JavaType javaType = Json.mapper().constructType(type.getType());
+            if (javaType.getRawClass() == JsonNullable.class) {
+                AnnotatedType innerType = new AnnotatedType(javaType.containedTypeOrUnknown(0))
+                        .ctxAnnotations(type.getCtxAnnotations())
+                        .resolveAsRef(type.isResolveAsRef());
                 return context.resolve(innerType);
             }
-            return chain.next().resolve(type, context, chain);
+            return chain.hasNext() ? chain.next().resolve(type, context, chain) : null;
         };
     }
 }

@@ -14,14 +14,6 @@ public class BrokerProducer implements IBrokerProducer {
 
     private final StreamBridge streamBridge;
 
-    public void publishDeleteAdvertEvent(String s3Key) {
-        boolean sent = streamBridge.send("mediaDelete-out-0", s3Key);
-
-        if(!sent){
-            log.error("Failed to send message to mediaDelete-out-0");
-        }
-    }
-
     public void publishAdvertNotification(AdvertNotificationEvent event) {
         boolean sent = streamBridge.send("advertNotification-out-0", event);
 

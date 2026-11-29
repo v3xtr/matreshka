@@ -5,11 +5,9 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
-import co.elastic.clients.json.JsonData;
 import co.elastic.clients.transport.TransportException;
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
-import com.matreshka.products_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.products_service.delivery.http.dto.*;
 import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
@@ -27,7 +25,8 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -52,7 +51,7 @@ public class ProductsService implements IProductsService {
     private final ElasticsearchClient elasticsearchClient;
     private final IAdvertSearchRepo advertSearchRepo;
     private final IMediaRepo mediaRepo;
-    private final IBrokerProducer brokerProducer;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -81,16 +80,12 @@ public class ProductsService implements IProductsService {
             advertSearchRepo.save(advertDocument);
             savedAdvert.setIsInElastic(true);
 
-            try {
-                brokerProducer.publishAdvertNotification(new AdvertNotificationEvent(
-                        UUID.randomUUID().toString(),
-                        savedAdvert.getUserId(),
-                        "Ваше объявление \"" + savedAdvert.getTitle() + "\" прошло проверку и опубликовано",
-                        LocalDateTime.now()
-                ));
-            } catch (Exception e) {
-                log.error("Не удалось отправить уведомление о публикации объявления {}", savedAdvert.getId(), e);
-            }
+            eventPublisher.publishEvent(new AdvertNotificationEvent(
+                    UUID.randomUUID().toString(),
+                    savedAdvert.getUserId(),
+                    "Ваше объявление \"" + savedAdvert.getTitle() + "\" опубликовано",
+                    LocalDateTime.now()
+            ));
 
         } catch (NotFoundException e) {
             log.error("Товар не найден", e);
@@ -103,7 +98,7 @@ public class ProductsService implements IProductsService {
 
     @Override
     public Optional<AdvertGetAdvertResponseDTO> getOne(UUID id) {
-        return advertRepo.findById(id)
+        return advertRepo.findByIdAndIsArchivedFalse(id)
                 .map(advertEntityMapper::toResponseDTO);
     }
 
@@ -139,7 +134,7 @@ public class ProductsService implements IProductsService {
     }
 
     @Override
-    public List<AdvertSearchResponseDTO> search(@NotNull AdvertSearchRequestDTO dto) throws IOException {
+    public List<AdvertSearchResponseDTO> search(@NonNull AdvertSearchRequestDTO dto) throws IOException {
         List<Query> filters = Stream.of(
                         term("category", dto.category()),
                         term("subCategory", dto.subCategory()),
@@ -177,6 +172,7 @@ public class ProductsService implements IProductsService {
                                             .fuzziness("AUTO")
                                     ));
                                 }
+                                b.mustNot(mn -> mn.term(t -> t.field("isArchived").value(true)));
                                 return b.filter(filters);
                             })),
                     AdvertDocument.class
@@ -214,7 +210,7 @@ public class ProductsService implements IProductsService {
     @Override
     @Transactional
     public List<AdvertGetAdvertResponseDTO> getUserAdverts(String userId) {
-        List<AdvertEntity> advertEntities = advertRepo.findAdvertsByUserId(userId);
+        List<AdvertEntity> advertEntities = advertRepo.findAdvertsByUserIdAndIsArchivedFalse(userId);
         return advertEntities.stream().map(advertEntityMapper::toResponseDTO).toList();
     }
 
@@ -239,7 +235,10 @@ public class ProductsService implements IProductsService {
         UserEntity user = userRepo.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found with id: " + userId));
 
-        return user.getFavoriteAdverts().stream().map(userMapper::toFavoriteAdvertResponseDTO).toList();
+        return user.getFavoriteAdverts().stream()
+                .filter(advert -> !Boolean.TRUE.equals(advert.getIsArchived()))
+                .map(userMapper::toFavoriteAdvertResponseDTO)
+                .toList();
     }
 
     @Override
@@ -268,26 +267,21 @@ public class ProductsService implements IProductsService {
     @Override
     @Transactional
     public void updateVideoId(UpdateVideoInAdvertRequestDTO updateVideoInAdvertRequestDTO, String userId) {
-        try {
-            AdvertEntity advertEntity = advertRepo.findById(updateVideoInAdvertRequestDTO.id())
-                    .orElseThrow(() -> new NotFoundException("Товар не найден"));
+        AdvertEntity advertEntity = advertRepo.findById(updateVideoInAdvertRequestDTO.id())
+                .orElseThrow(() -> new NotFoundException("Товар не найден"));
 
-            if(!advertEntity.getUserId().equals(userId)){
-                throw new ForbiddenException("Нет доступа к редактированию объявления");
-            }
-
-            MediaEntity mediaEntity = mediaRepo.findById(updateVideoInAdvertRequestDTO.videoId())
-                    .orElseThrow(() -> new NotFoundException("Видео не найдено"));
-
-            if(!mediaEntity.getUserId().equals(userId)){
-                throw new ForbiddenException("Нет доступа к редактированию видео");
-            }
-
-            advertEntity.setVideo(mediaEntity);
-
-        } catch (Exception e) {
-            throw new RuntimeException("Внутряняя Ошибка Сервера", e);
+        if(!advertEntity.getUserId().equals(userId)){
+            throw new ForbiddenException("Нет доступа к редактированию объявления");
         }
+
+        MediaEntity mediaEntity = mediaRepo.findById(updateVideoInAdvertRequestDTO.videoId())
+                .orElseThrow(() -> new NotFoundException("Видео не найдено"));
+
+        if(!mediaEntity.getUserId().equals(userId)){
+            throw new ForbiddenException("Нет доступа к редактированию видео");
+        }
+
+        advertEntity.setVideo(mediaEntity);
     }
 
     private Query term(String field, Object value) {
@@ -302,15 +296,15 @@ public class ProductsService implements IProductsService {
         if (from == null && to == null) {
             return null;
         }
-        return Query.of(q -> q.range(r -> {
-            r.field(field);
+        return Query.of(q -> q.range(r -> r.number(n -> {
+            n.field(field);
             if (from != null) {
-                r.gte(JsonData.of(from.doubleValue()));
+                n.gte(from.doubleValue());
             }
             if (to != null) {
-                r.lte(JsonData.of(to.doubleValue()));
+                n.lte(to.doubleValue());
             }
-            return r;
-        }));
+            return n;
+        })));
     }
 }

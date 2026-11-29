@@ -84,7 +84,6 @@ public class NotificationService implements INotificationService {
     @Transactional
     public void saveNotification(AuthNotificationEvent event){
         NotificationEntity entity = notificationMapper.toEntity(event);
-        entity.setFromUserId("950415876181");
         notificationRepo.save(entity);
     }
 }

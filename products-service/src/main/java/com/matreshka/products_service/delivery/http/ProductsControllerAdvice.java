@@ -2,6 +2,7 @@ package com.matreshka.products_service.delivery.http;
 
 import com.matreshka.products_service.delivery.http.dto.ErrorResponse;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
+import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,11 @@ public class ProductsControllerAdvice {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ErrorResponse> handleForbiddenException(ForbiddenException e) {
         return error(HttpStatus.FORBIDDEN, e.getMessage(), null);
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
+        return error(HttpStatus.NOT_FOUND, e.getMessage(), null);
     }
 
     @ExceptionHandler(RuntimeException.class)

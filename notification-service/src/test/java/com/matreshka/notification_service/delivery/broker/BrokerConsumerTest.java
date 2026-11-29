@@ -38,7 +38,7 @@ class BrokerConsumerTest {
 
     @Test
     void authMessageIsSavedWithoutPush() {
-        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now());
+        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now(), null);
 
         brokerConsumer.consumeAuthMessage().accept(event);
 

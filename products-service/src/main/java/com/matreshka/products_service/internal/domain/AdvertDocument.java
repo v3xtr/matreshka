@@ -124,4 +124,7 @@ public class AdvertDocument {
 
     @Field(type = FieldType.Keyword)
     private String createdAt;
+
+    @Field(type = FieldType.Boolean)
+    private Boolean isArchived;
 }

@@ -1,7 +1,6 @@
 package com.matreshka.products_service.internal.repo;
 
 import com.matreshka.products_service.internal.infrastructure.persistence.AdvertEntity;
-import jakarta.persistence.LockModeType;
 import lombok.NonNull;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
@@ -18,10 +17,12 @@ public interface IAdvertRepo extends JpaRepository<AdvertEntity, UUID> {
     @EntityGraph(attributePaths = {"video", "pictures"})
     Optional<AdvertEntity> findById(@NonNull  UUID id);
 
-    List<AdvertEntity> findAdvertsByUserId(String userId);
+    @EntityGraph(attributePaths = {"video", "pictures"})
+    Optional<AdvertEntity> findByIdAndIsArchivedFalse(UUID id);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT a FROM AdvertEntity a WHERE a.isInElastic = false ORDER BY a.createdAt ASC")
+    List<AdvertEntity> findAdvertsByUserIdAndIsArchivedFalse(String userId);
+
+    @Query(value = "SELECT * FROM adverts WHERE is_in_elastic = false ORDER BY created_at ASC LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
     List<AdvertEntity> findRecordsToSync(@Param("limit") int limit);
 
     @Modifying
@@ -32,7 +33,7 @@ public interface IAdvertRepo extends JpaRepository<AdvertEntity, UUID> {
     List<AdvertEntity> findExpiredAdverts(@Param("cutoff") LocalDateTime cutoff);
 
     @Modifying
-    @Query(value = "UPDATE adverts SET is_archived = true WHERE id IN :ids", nativeQuery = true)
+    @Query(value = "UPDATE adverts SET is_archived = true, is_in_elastic = false WHERE id IN :ids", nativeQuery = true)
     void markAsArchived(@Param("ids") List<UUID> ids);
 
 }

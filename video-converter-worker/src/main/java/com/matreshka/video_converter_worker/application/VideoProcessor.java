@@ -40,9 +40,9 @@ public class VideoProcessor implements IVideoProcessor {
 
     @Override
     public void processVideo(VideoEvent event) {
-        log.info("Запуск пайплайна для видео: {}", event.videoId());
+        log.info("Запуск пайплайна для видео: {}", event.id());
 
-        CompletableFuture.supplyAsync(() -> s3.download(event.url()), ioExecutor)
+        CompletableFuture.supplyAsync(() -> s3.download(event.s3Key()), ioExecutor)
                 .thenApplyAsync(input -> {
                     try {
                         return videoConverter.convert(input);
@@ -57,13 +57,13 @@ public class VideoProcessor implements IVideoProcessor {
                         output.delete();
                     }
                 }, ioExecutor)
-                .thenAccept(url -> {
-                    brokerProducer.sendSuccess(event.videoId(), url, event.advertId());
-                    log.info("Успех! Результат: {}", url);
+                .thenAccept(s3Key -> {
+                    brokerProducer.sendSuccess(event, s3Key, s3.publicUrl(s3Key));
+                    log.info("Успех! Результат: {}", s3Key);
                 })
                 .exceptionally(ex -> {
-                    log.error("Пайплайн завершился с ошибкой для {}: {}", event.videoId(), ex.getMessage());
-                    brokerProducer.sendError(event.videoId(), ex.getMessage());
+                    log.error("Пайплайн завершился с ошибкой для {}: {}", event.id(), ex.getMessage());
+                    brokerProducer.sendError(event.id(), ex.getMessage());
                     return null;
                 });
     }

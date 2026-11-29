@@ -14,9 +14,11 @@ public class IdGenerator {
 
     public String generateId() {
         StringBuilder result = new StringBuilder();
+
         for (int i = 0; i < LENGTH; i++) {
             result.append(CHARS.charAt(random.nextInt(CHARS.length())));
         }
+
         return result.toString();
     }
 }

@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: notification-service
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:migration/db
+
+  cloud:
+    function:
+      definition: consumeChatMessages;consumeAuthMessage
+    stream:
+      bindings:
+        consumeChatMessages-in-0:
+          destination: chat-messages-topic
+        consumeAuthMessage-in-0:
+          destination: auth-notifications-topic
+          group: notification-service-group
+
+jwt:
+  access:
+    token:
+      secret: test-secret-test-secret-test-secret-test-secret
+
+management:
+  tracing:
+    sampling:
+      probability: 0.0

@@ -31,15 +31,6 @@ class BrokerProducerTest {
     }
 
     @Test
-    void publishesMediaDeleteToItsBinding() {
-        when(streamBridge.send("mediaDelete-out-0", "key.mp4")).thenReturn(true);
-
-        producer.publishDeleteAdvertEvent("key.mp4");
-
-        verify(streamBridge).send("mediaDelete-out-0", "key.mp4");
-    }
-
-    @Test
     void failedSendDoesNotThrow() {
         when(streamBridge.send("advertNotification-out-0", event)).thenReturn(false);
 

@@ -50,7 +50,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(OutputCaptureExtension.class)
-@WebMvcTest(controllers = {ProfileController.class, ReviewController.class})
+@WebMvcTest(controllers = {ProfileController.class, ReviewController.class}, properties = {
+        "spring.application.name=profile-service",
+        "logging.pattern.correlation=[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+})
 @Import(SecurityConfig.class)
 class ProfileControllerTest {
 
@@ -188,17 +191,91 @@ class ProfileControllerTest {
     }
 
     @Test
-    void updateProfileTreatsExplicitNullAsAbsentField() throws Exception {
+    void updateProfileDistinguishesExplicitNullFromAbsentField() throws Exception {
         when(profileService.updateProfile(eq("u1"), any(UserUpdateRequestDTO.class)))
                 .thenReturn(new UserUpdatedEvent("u1", null, "Ivan", "5.0"));
 
         mockMvc.perform(put("/api/profile/update").cookie(TOKEN)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"city\":null}"))
+                        .content("{\"city\":null,\"avatarUrl\":null}"))
                 .andExpect(status().isNoContent());
 
         verify(profileService).updateProfile(eq("u1"), argThat(dto ->
-                dto.city() == null && dto.name() == null));
+                dto.city() != null && dto.city().get() == null
+                        && dto.avatarUrl() != null && dto.avatarUrl().get() == null
+                        && dto.name() == null && dto.address() == null));
+    }
+
+    @Test
+    void malformedJsonReturns400ErrorBody() throws Exception {
+        mockMvc.perform(put("/api/profile/update").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный формат запроса"));
+        mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"7\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Некорректный формат запроса"));
+
+        verifyNoInteractions(profileService, brokerProducer);
+    }
+
+    @Test
+    void updateProfileRejectsClearingName() throws Exception {
+        mockMvc.perform(put("/api/profile/update").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Имя не может быть пустым"));
+
+        verifyNoInteractions(profileService, brokerProducer);
+    }
+
+    @Test
+    void updateProfileRejectsClearingType() throws Exception {
+        mockMvc.perform(put("/api/profile/update").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Тип профиля не может быть пустым"));
+
+        verifyNoInteractions(profileService, brokerProducer);
+    }
+
+    @Test
+    void updateEmployeeDistinguishesExplicitNullFromAbsentField() throws Exception {
+        mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"7\",\"role\":\"COMPANY\",\"position\":null}"))
+                .andExpect(status().isNoContent());
+
+        verify(profileService).updateEmployee(eq("u1"), argThat(dto ->
+                "7".equals(dto.id())
+                        && dto.name() == null
+                        && dto.role().get() == ROLE.COMPANY
+                        && dto.position() != null && dto.position().get() == null));
+    }
+
+    @Test
+    void updateEmployeeRejectsClearingRequiredFields() throws Exception {
+        mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"7\",\"name\":null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Имя сотрудника не может быть пустым"));
+        mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"7\",\"role\":null}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Роль сотрудника не может быть пустой"));
+        mockMvc.perform(put("/api/profile/update-employee").cookie(TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Petr\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(profileService);
     }
 
     @Test

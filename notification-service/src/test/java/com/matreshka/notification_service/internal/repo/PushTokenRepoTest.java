@@ -3,7 +3,7 @@ package com.matreshka.notification_service.internal.repo;
 import com.matreshka.notification_service.internal.infrastructure.persistence.persistence.PushTokenEntity;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 

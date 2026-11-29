@@ -32,7 +32,7 @@ secret "$NS" s3-secrets \
   AWS_S3_ACCESS_KEY=AWS_S3_ACCESS_KEY \
   AWS_S3_SECRET_KEY=AWS_S3_SECRET_KEY
 
-for svc in auth chat feed media notification products profile oauth; do
+for svc in auth chat feed media notification products profile oauth admin; do
   up="$(tr '[:lower:]' '[:upper:]' <<< "$svc")"
   keys=(SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD SPRING_DATA_REDIS_PASSWORD)
   case "$svc" in

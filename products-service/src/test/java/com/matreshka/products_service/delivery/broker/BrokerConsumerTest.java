@@ -1,7 +1,6 @@
 package com.matreshka.products_service.delivery.broker;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import com.matreshka.products_service.application.port.IMediaService;
 import com.matreshka.products_service.application.port.IUserService;
 import com.matreshka.products_service.delivery.broker.dto.MediaDeleteEvent;
@@ -22,7 +21,7 @@ class BrokerConsumerTest {
 
     private final IUserService userService = mock(IUserService.class);
     private final IMediaService mediaService = mock(IMediaService.class);
-    private final BrokerConsumer consumer = new BrokerConsumer(userService, mediaService, new ObjectMapper().registerModule(new JavaTimeModule()));
+    private final BrokerConsumer consumer = new BrokerConsumer(userService, mediaService, new ObjectMapper());
 
     @Test
     void decodesQuotedBase64MediaResult() {
@@ -30,6 +29,31 @@ class BrokerConsumerTest {
         String payload = "\"" + Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8)) + "\"";
 
         consumer.mediaProcessorResult().accept(payload);
+
+        ArgumentCaptor<MediaEvent> event = ArgumentCaptor.forClass(MediaEvent.class);
+        verify(mediaService).processMedia(event.capture());
+        assertThat(event.getValue().id()).isEqualTo("m1");
+        assertThat(event.getValue().cdnUrl()).isEqualTo("cdn");
+        assertThat(event.getValue().advertId()).isEqualTo("a1");
+    }
+
+    @Test
+    void parsesPlainJsonMediaResultFromMediaService() {
+        String json = "{\"id\":\"m1\",\"cdnUrl\":\"cdn\",\"advertId\":\"a1\",\"extension\":\"mp4\",\"title\":\"t\"}";
+
+        consumer.mediaProcessorResult().accept(json);
+
+        ArgumentCaptor<MediaEvent> event = ArgumentCaptor.forClass(MediaEvent.class);
+        verify(mediaService).processMedia(event.capture());
+        assertThat(event.getValue().id()).isEqualTo("m1");
+        assertThat(event.getValue().cdnUrl()).isEqualTo("cdn");
+    }
+
+    @Test
+    void parsesVideoConverterResultFields() {
+        String json = "{\"videoId\":\"m1\",\"s3Url\":\"processed/m1.mp4\",\"status\":\"SUCCESS\",\"id\":\"m1\",\"s3Key\":\"processed/m1.mp4\",\"cdnUrl\":\"cdn\",\"advertId\":\"a1\"}";
+
+        consumer.mediaProcessorResult().accept(json);
 
         ArgumentCaptor<MediaEvent> event = ArgumentCaptor.forClass(MediaEvent.class);
         verify(mediaService).processMedia(event.capture());

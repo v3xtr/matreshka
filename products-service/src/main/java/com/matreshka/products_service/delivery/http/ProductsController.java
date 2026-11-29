@@ -2,6 +2,7 @@ package com.matreshka.products_service.delivery.http;
 
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.delivery.http.dto.*;
+import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -95,8 +95,9 @@ public class ProductsController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Optional<AdvertGetAdvertResponseDTO>> getOne(@PathVariable UUID id) {
-        Optional<AdvertGetAdvertResponseDTO> advert = productsService.getOne(id);
+    public ResponseEntity<AdvertGetAdvertResponseDTO> getOne(@PathVariable UUID id) {
+        AdvertGetAdvertResponseDTO advert = productsService.getOne(id)
+                .orElseThrow(() -> new NotFoundException("Объявление не найдено"));
         return ResponseEntity.status(HttpStatus.OK).body(advert);
     }
 }

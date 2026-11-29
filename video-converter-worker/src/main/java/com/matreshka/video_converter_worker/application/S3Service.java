@@ -26,6 +26,9 @@ public class S3Service implements IS3Service {
     @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
+    @Value("${aws.s3.endpoint}")
+    private String endpoint;
+
     @Override
     public File download(String s3Key) {
         log.info("Скачивание файла {} из S3...", s3Key);
@@ -65,5 +68,10 @@ public class S3Service implements IS3Service {
         }
 
         return s3Key;
+    }
+
+    @Override
+    public String publicUrl(String s3Key) {
+        return endpoint.replaceAll("/+$", "") + "/" + bucketName + "/" + s3Key;
     }
 }

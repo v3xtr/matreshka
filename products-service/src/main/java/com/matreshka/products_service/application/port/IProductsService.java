@@ -1,7 +1,7 @@
 package com.matreshka.products_service.application.port;
 
 import com.matreshka.products_service.delivery.http.dto.*;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.util.List;
@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface IProductsService {
     void create(String userId, AdvertCreateRequestDTO advertRequestDTO);
 
-    List<AdvertSearchResponseDTO> search(@NotNull AdvertSearchRequestDTO dto) throws IOException;
+    List<AdvertSearchResponseDTO> search(@NonNull AdvertSearchRequestDTO dto) throws IOException;
 
     Optional<AdvertGetAdvertResponseDTO> getOne(UUID id);
 

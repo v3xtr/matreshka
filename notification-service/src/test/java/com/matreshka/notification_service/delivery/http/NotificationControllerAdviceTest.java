@@ -27,6 +27,6 @@ class NotificationControllerAdviceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isEqualTo(new ErrorResponseDTO("Внутряняя Ошибка Сервера"));
-        assertThat(response.getHeaders()).doesNotContainKeys("traceparent", "X-Trace-Id", "b3");
+        assertThat(response.getHeaders().headerNames()).doesNotContain("traceparent", "X-Trace-Id", "b3");
     }
 }

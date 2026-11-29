@@ -47,14 +47,10 @@ spring:
     consumer:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-      properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
-        spring.json.trusted.packages: "com.matreshka.*"
 
   cloud:
     function:
-      definition: consumeUserCreated;mediaProcessorResult;consumeMediaDelete
+      definition: consumeUserCreated;mediaProcessorResult;mediaDelete
     stream:
       default-binder: kafka
       bindings:
@@ -69,7 +65,7 @@ spring:
             back-off-initial-interval: 3000
             back-off-max-interval: 30000
             back-off-multiplier: 2.0
-        consumeMediaDelete-in-0:
+        mediaDelete-in-0:
           destination: media.deleted
           group: products-service-media-delete-group
         advertNotification-out-0:
@@ -79,10 +75,6 @@ spring:
           brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}
           enable-observation: true
         bindings:
-          consumeUserCreated-in-0:
-            consumer:
-              configuration:
-                spring.json.value.default.type: "com.matreshka.products_service.delivery.broker.dto.UserRegisteredEvent"
           consumeMediaCreated-in-0:
             consumer:
               configuration:
@@ -96,17 +88,6 @@ spring:
                   value.serializer: org.apache.kafka.common.serialization.StringSerializer
               configuration:
                 value.deserializer: org.apache.kafka.common.serialization.StringDeserializer
-          mediaDelete-in-0:
-            consumer:
-              configuration:
-                value.deserializer: org.apache.kafka.common.serialization.StringDeserializer
-        consumer:
-          auto-offset-reset: earliest
-          key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-          value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-          properties:
-            spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
-            spring.json.trusted.packages: "com.matreshka.*"
 
   elasticsearch:
     uris: ${SPRING_ELASTICSEARCH_URIS}
@@ -134,7 +115,7 @@ management:
         include: health,prometheus,metrics
   endpoint:
     prometheus:
-      enabled: true
+      access: unrestricted
   prometheus:
     metrics:
       export:
@@ -145,9 +126,9 @@ management:
     propagation:
       consume: w3c,b3
       produce: w3c
-  zipkin:
-    tracing:
-      endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://zipkin:9411/api/v2/spans}
 
 logging:
   pattern:

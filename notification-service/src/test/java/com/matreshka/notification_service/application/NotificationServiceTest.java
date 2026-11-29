@@ -125,14 +125,14 @@ class NotificationServiceTest {
     }
 
     @Test
-    void saveAuthNotificationStampsSystemSender() {
-        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now());
-        NotificationEntity entity = new NotificationEntity();
+    void saveAuthNotificationKeepsMappedSender() {
+        AuthNotificationEvent event = new AuthNotificationEvent("1", "u1", "welcome", LocalDateTime.now(), "u2");
+        NotificationEntity entity = NotificationEntity.builder().fromUserId("u2").build();
         when(notificationMapper.toEntity(event)).thenReturn(entity);
 
         notificationService.saveNotification(event);
 
         verify(notificationRepo).save(entity);
-        assertThat(entity.getFromUserId()).isEqualTo("950415876181");
+        assertThat(entity.getFromUserId()).isEqualTo("u2");
     }
 }
