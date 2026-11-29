@@ -45,6 +45,8 @@ public class OAuthService implements IOAuthService {
     private static final String VK_API_VERSION = "5.199";
     private static final Duration VERIFIER_TTL = Duration.ofMinutes(5);
     private static final String VERIFIER_CACHE_PREFIX = "vk:pkce:";
+    private static final String REFRESH_TOKEN_CACHE_PREFIX = "refreshToken:";
+    private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
     private final IUserRepo userRepo;
     private final ApplicationVkProperties applicationProperties;
@@ -111,7 +113,7 @@ public class OAuthService implements IOAuthService {
                     .map(existingUser -> {
                         log.info("User found: {}", existingUser.getVkId());
                         Map<String, String> tokens = jwtBuilder.generateTokens(existingUser.getId());
-                        tokenCacheRepo.saveToken(existingUser.getId(), tokens.get("accessToken"));
+                        tokenCacheRepo.save(REFRESH_TOKEN_CACHE_PREFIX + existingUser.getId(), tokens.get("refreshToken"), REFRESH_TOKEN_TTL);
 
                         UserResponseDTO dto = new UserResponseDTO(existingUser.getId(), existingUser.getFirstName(), existingUser.getPhone(), existingUser.getEmail());
 
@@ -126,7 +128,7 @@ public class OAuthService implements IOAuthService {
                         UserEntity savedUser = userRepo.save(userEntity);
 
                         Map<String, String> tokens = jwtBuilder.generateTokens(savedUser.getId());
-                        tokenCacheRepo.saveToken(savedUser.getId(), tokens.get("accessToken"));
+                        tokenCacheRepo.save(REFRESH_TOKEN_CACHE_PREFIX + savedUser.getId(), tokens.get("refreshToken"), REFRESH_TOKEN_TTL);
 
                         UserRegisteredEvent event = userMapper.toEvent(userModel);
                         saveOutboxEvent(savedUser.getId(), event);

@@ -5,8 +5,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${EMAIL_USER:placeholder}
-    password: ${EMAIL_PASS:placeholder}
+    username: ${EMAIL_USER}
+    password: ${EMAIL_PASS}
     properties:
       mail:
         smtp:
@@ -15,9 +15,9 @@ spring:
             enable: true
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:placeholder}
-    username: ${SPRING_DATASOURCE_USERNAME:placeholder}
-    password: ${SPRING_DATASOURCE_PASSWORD:placeholder}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -32,6 +32,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 7
     locations: "classpath:db/migration"
 
   session:
@@ -44,7 +45,7 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT:6379}
-      password: ${SPRING_DATA_REDIS_PASSWORD:placeholder}
+      password: ${SPRING_DATA_REDIS_PASSWORD}
 
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -100,13 +101,13 @@ logging:
     correlation: "[%X{traceId:-},%X{spanId:-}] "
 
 jwt:
-  access-secret: ${JWT_ACCESS_TOKEN_SECRET:placeholder}
-  refresh-secret: ${JWT_REFRESH_TOKEN_SECRET:placeholder}
+  access-secret: ${JWT_ACCESS_TOKEN_SECRET}
+  refresh-secret: ${JWT_REFRESH_TOKEN_SECRET}
 
 vk:
   oauth:
     client-id: ${VK_OAUTH_CLIENT_ID:placeholder}
-    client-secret: ${VK_OAUTH_CLIENT_SECRET:placeholder}
+    client-secret: ${VK_OAUTH_CLIENT_SECRET}
     redirect-uri: ${VK_OAUTH_REDIRECT_URI:placeholder}
 
 springdoc:

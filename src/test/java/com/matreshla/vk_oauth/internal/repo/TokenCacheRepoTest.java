@@ -34,13 +34,6 @@ class TokenCacheRepoTest {
     }
 
     @Test
-    void savesTokenWithoutTtl() {
-        repo.saveToken("user", "token");
-
-        verify(valueOperations).set("user", "token");
-    }
-
-    @Test
     void savesValueWithTtl() {
         repo.save("key", "value", Duration.ofMinutes(5));
 

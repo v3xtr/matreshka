@@ -39,6 +39,7 @@ class JWTBuilderTest {
         assertThat(access.getSubject()).isEqualTo("123");
         assertThat(access.get("id", String.class)).isEqualTo("123");
         assertThat(refresh.getSubject()).isEqualTo("123");
+        assertThat(refresh.get("id", String.class)).isEqualTo("123");
     }
 
     @Test

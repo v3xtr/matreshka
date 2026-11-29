@@ -113,7 +113,7 @@ class OAuthServiceTest {
         assertThat(result.refreshToken()).isEqualTo("r");
         assertThat(result.userResponseDTO().id()).isEqualTo("100000000001");
         assertThat(result.userResponseDTO().email()).isEqualTo("i@p.ru");
-        verify(tokenCacheRepo).saveToken("100000000001", "a");
+        verify(tokenCacheRepo).save("refreshToken:100000000001", "r", Duration.ofDays(7));
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepo).save(saved.capture());
@@ -141,7 +141,7 @@ class OAuthServiceTest {
         CombinedUserResponseDTO result = service.authanticate("code", "device", "state");
 
         assertThat(result.userResponseDTO().id()).isEqualTo("42");
-        verify(tokenCacheRepo).saveToken("42", "a");
+        verify(tokenCacheRepo).save("refreshToken:42", "r", Duration.ofDays(7));
         verify(userRepo, never()).save(any());
         verify(outboxEventRepository, never()).save(any());
     }

@@ -14,10 +14,6 @@ public class TokenCacheRepo implements ITokenCacheRepo {
 
     private final StringRedisTemplate redisTemplate;
 
-    public void saveToken(String key, String value) {
-        redisTemplate.opsForValue().set(key, value);
-    }
-
     @Override
     public void save(String key, String value, Duration ttl) {
         redisTemplate.opsForValue().set(key, value, ttl);
