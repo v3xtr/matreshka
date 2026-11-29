@@ -11,6 +11,7 @@ import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
 import com.matreshka.media_service.internal.infrastructure.exception.UnAuthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.coyote.BadRequestException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -41,7 +42,7 @@ public class MediaController {
     public ResponseEntity<List<MediaResponseDTO>> createMedia(
             @RequestBody List<MediaCreateRequestDTO> mediaCreateRequestDTO,
             @AuthenticationPrincipal String userId
-    ) {
+    ) throws BadRequestException {
         if (userId == null || "anonymousUser".equals(userId)) {
             throw new UnAuthorizedException("Unauthorized");
         }

@@ -24,7 +24,7 @@ public class BrokerProducer implements IBrokerProducer {
         events.forEach(event -> {
             log.info("Sending event: {}", event);
 
-            if (event.extension().equals("mp4")) {
+            if ("mp4".equals(event.extension())) {
                 log.info("Sending event to videoSuccessBinding-out-0");
                 publishToTopic("videoSuccessBinding-out-0", event);
             } else {

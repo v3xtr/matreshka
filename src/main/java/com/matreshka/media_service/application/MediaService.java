@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -57,14 +58,13 @@ public class MediaService implements IMediaService {
 
     @Override
     @Transactional
-    public List<MediaResponseDTO> create(List<MediaCreateRequestDTO> dtos, String userId) {
+    public List<MediaResponseDTO> create(List<MediaCreateRequestDTO> dtos, String userId) throws BadRequestException {
+        if (dtos.isEmpty()) {
+            log.info("No media to create dto is empty");
+            throw new BadRequestException("Медиа для создания не передано");
+        }
+
         try {
-
-            if(dtos.isEmpty()){
-                log.info("No media to create dto is empty");
-                throw new BadRequestException("Медиа для создания не передано");
-            }
-
             UserEntity user = userRepo.findById(userId)
                     .orElseGet(() -> userRepo.save(new UserEntity(userId, null)));
 
@@ -92,7 +92,6 @@ public class MediaService implements IMediaService {
     @Override
     @Transactional
     public List<MediaResponseDTO> getUserMediaByType(String userId, MEDIA_TYPE type) {
-        log.error("Ошибка точно тут брат !");
         return mediaRepo.findAllByParams(type, userId).stream()
                 .map(mediaMapper::toResponseDTO)
                 .toList();
@@ -114,23 +113,18 @@ public class MediaService implements IMediaService {
     @Transactional
     public void deleteVideo(MediaDeleteEvent dto) {
         try {
-            MediaEntity videoEntity;
+            Optional<MediaEntity> videoEntity = dto.id() != null
+                    ? mediaRepo.findById(dto.id())
+                    : mediaRepo.findByS3Key(dto.s3Key());
+            videoEntity.ifPresent(mediaRepo::delete);
 
-            if (dto.id() != null) {
-                videoEntity = mediaRepo.findById(dto.id())
-                        .orElseThrow(() -> new EntityNotFoundException("Видео не найдено"));
-                mediaRepo.delete(videoEntity);
-            } else {
-                videoEntity = mediaRepo.findByS3Key(dto.s3Key())
-                        .orElseThrow(() -> new EntityNotFoundException("Видео не найдено"));
-                mediaRepo.delete(videoEntity);
+            String s3Key = videoEntity.map(MediaEntity::getS3Key).orElse(dto.s3Key());
+            if (s3Key == null) {
+                throw new EntityNotFoundException("Видео не найдено");
             }
 
-            if (videoEntity.getS3Key() != null) {
-                s3Service.deleteObject(videoEntity.getS3Key());
-                log.info("Deleted from S3: {}", videoEntity.getS3Key());
-            }
-
+            s3Service.deleteObject(s3Key);
+            log.info("Deleted from S3: {}", s3Key);
         } catch (Exception e) {
             log.error("Error deleting video", e);
             throw new RuntimeException("Не удалось удалить видео", e);

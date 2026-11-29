@@ -1,12 +1,12 @@
-FROM eclipse-temurin:26-jre-jammy
+FROM eclipse-temurin:21-jre-jammy
 
 WORKDIR /app
 
-RUN groupadd -g 1002 mediagroup && \
-    useradd -u 1002 -g mediagroup -m -s /bin/false mediauser
+RUN groupadd --system --gid 1002 appuser && \
+    useradd --system --uid 1002 --gid appuser --no-create-home --shell /usr/sbin/nologin appuser
 
-COPY --chown=mediauser:mediagroup build/libs/*.jar app.jar
+COPY --chown=appuser:appuser build/libs/*.jar app.jar
 
-USER mediauser
+USER appuser
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
