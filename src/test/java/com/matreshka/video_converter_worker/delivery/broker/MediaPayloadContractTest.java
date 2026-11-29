@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verify;
         "aws.s3.access-key=test",
         "aws.s3.secret-key=test",
         "aws.s3.endpoint=http://localhost:9000",
+        "aws.s3.public-url=http://localhost:9000/test",
         "aws.s3.bucket-name=test",
         "spring.kafka.bootstrap-servers=localhost:9092",
         "spring.cloud.stream.kafka.binder.brokers=localhost:9092"

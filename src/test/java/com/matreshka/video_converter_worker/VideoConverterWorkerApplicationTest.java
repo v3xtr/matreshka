@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "aws.s3.access-key=test",
         "aws.s3.secret-key=test",
         "aws.s3.endpoint=http://localhost:9000",
+        "aws.s3.public-url=http://localhost:9000/test",
         "aws.s3.bucket-name=test"
 })
 @Testcontainers(disabledWithoutDocker = true)
