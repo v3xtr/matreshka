@@ -2,6 +2,7 @@ package com.matreshka.feed_service.application;
 
 import com.matreshka.feed_service.application.port.ILikeService;
 import com.matreshka.feed_service.delivery.http.dto.LikeRequestDTO;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.repo.ILikeRepo;
 import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
@@ -26,10 +27,10 @@ public class LikeService implements ILikeService {
     public void like(String userId, LikeRequestDTO likeRequestDTO) {
         UUID videoId = UUID.fromString(likeRequestDTO.videoId());
         if (!userRepo.existsById(userId)) {
-            throw new IllegalArgumentException("Пользователь не найден: " + userId);
+            throw new NotFoundException("Пользователь не найден");
         }
         if (!videoRepo.existsById(videoId)) {
-            throw new IllegalArgumentException("Видео не найдено: " + videoId);
+            throw new NotFoundException("Видео не найдено");
         }
 
         if (likeRepo.insertIfAbsent(UUID.randomUUID(), userId, videoId) > 0) {

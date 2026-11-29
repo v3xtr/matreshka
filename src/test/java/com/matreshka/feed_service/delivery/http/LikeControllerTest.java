@@ -2,6 +2,7 @@ package com.matreshka.feed_service.delivery.http;
 
 import com.matreshka.feed_service.application.port.ILikeService;
 import com.matreshka.feed_service.delivery.http.dto.LikeRequestDTO;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.configs.SecurityConfig;
 import com.matreshka.feed_service.internal.infrastructure.security.port.IJwtProvider;
 import com.matreshka.feed_service.internal.middlewares.AuthFilter;
@@ -89,7 +90,7 @@ class LikeControllerTest {
     @Test
     void likeByUnknownUserIsNotFound() throws Exception {
         authenticate();
-        doThrow(new IllegalArgumentException("Пользователь не найден: user-1"))
+        doThrow(new NotFoundException("Пользователь не найден"))
                 .when(likeService).like("user-1", new LikeRequestDTO("v"));
 
         mockMvc.perform(post("/api/feed/like").cookie(auth)
@@ -120,16 +121,24 @@ class LikeControllerTest {
     }
 
     @Test
-    void invalidVideoIdMapsToNotFoundWithoutTraceData() throws Exception {
+    void invalidVideoIdMapsToBadRequestWithoutTraceData() throws Exception {
         MDC.put("traceId", "trace-1");
         MDC.put("spanId", "span-1");
         when(likeService.getLikesCount("bad")).thenThrow(new IllegalArgumentException("Invalid UUID string: bad"));
 
         mockMvc.perform(get("/api/feed/like-count").param("videoId", "bad"))
-                .andExpect(status().isNotFound())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"))
                 .andExpect(content().string(not(containsString("trace-1"))))
                 .andExpect(content().string(not(containsString("span-1"))))
                 .andExpect(header().doesNotExist("traceparent"))
                 .andExpect(header().doesNotExist("b3"));
+    }
+
+    @Test
+    void likeCountWithoutVideoIdIsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/feed/like-count"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
     }
 }

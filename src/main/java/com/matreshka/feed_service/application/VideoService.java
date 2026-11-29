@@ -5,6 +5,7 @@ import com.matreshka.feed_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.feed_service.delivery.broker.dto.MediaEvent;
 import com.matreshka.feed_service.delivery.http.dto.*;
 import com.matreshka.feed_service.internal.ForbiddenException;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IUserMapper;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IVideoMapper;
 import com.matreshka.feed_service.internal.infrastructure.persistence.FavoriteVideo;
@@ -16,7 +17,6 @@ import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
 import com.matreshka.feed_service.internal.repo.IViewRepo;
 import com.matreshka.feed_service.internal.repo.port.IVideoCacheRepo;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -69,7 +69,7 @@ public class VideoService implements IVideoService {
     @Transactional(readOnly = true)
     public UserResponseDTO getUserViews(String userId) {
         UserEntity user = userRepo.findByIdWithVideos(userId)
-                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден: " + userId));
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
         return userMapper.toResponseDTO(Optional.of(user));
     }
@@ -79,7 +79,7 @@ public class VideoService implements IVideoService {
     public VideoDetailResponseDTO getVideo(String userId, UUID videoId) {
         VideoEntity video = videoRepo.getVideoWithLikesAndComments(videoId);
         if (video == null) {
-            throw new IllegalArgumentException("Видео не найдено: " + videoId);
+            throw new NotFoundException("Видео не найдено");
         }
 
         boolean isFavorite = favoriteVideoRepo.existsByUserIdAndVideoId(userId, videoId);
@@ -112,10 +112,10 @@ public class VideoService implements IVideoService {
             return;
         }
         if (!userRepo.existsById(userId)) {
-            throw new IllegalArgumentException("Пользователь не найден: " + userId);
+            throw new NotFoundException("Пользователь не найден");
         }
         if (!videoRepo.existsById(videoUuid)) {
-            throw new IllegalArgumentException("Видео не найдено: " + videoUuid);
+            throw new NotFoundException("Видео не найдено");
         }
 
         UserEntity userRef = userRepo.getReferenceById(userId);
@@ -175,7 +175,7 @@ public class VideoService implements IVideoService {
     public VideoEntity deleteVideo(DeleteVideoRequestDTO deleteVideoRequestDTO, String userId) {
 
         VideoEntity videoEntity = videoRepo.findById(deleteVideoRequestDTO.id()).orElseThrow(
-                () -> new EntityNotFoundException("Такого Видео не существует")
+                () -> new NotFoundException("Не найдено")
         );
 
         if (!videoEntity.getUser().getId().equals(userId)) {
@@ -194,9 +194,9 @@ public class VideoService implements IVideoService {
             videoRepo.findById(mediaDeleteEvent.id()).ifPresentOrElse(
                     video -> {
                         videoRepo.delete(video);
-                        log.debug("Видео успешно удалено из БД");
+                        log.debug("Video deleted from database");
                     },
-                    () -> log.debug("Такого видео не существует, так что нечего удалять")
+                    () -> log.debug("Video does not exist, nothing to delete")
             );
 
         } catch (Exception e) {

@@ -6,6 +6,7 @@ import com.matreshka.feed_service.delivery.http.dto.DeleteVideoRequestDTO;
 import com.matreshka.feed_service.delivery.http.dto.VideoRequestDTO;
 import com.matreshka.feed_service.delivery.http.dto.VideoShortRequestDTO;
 import com.matreshka.feed_service.internal.ForbiddenException;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IUserMapper;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IVideoMapper;
 import com.matreshka.feed_service.internal.infrastructure.persistence.FavoriteVideo;
@@ -17,7 +18,6 @@ import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
 import com.matreshka.feed_service.internal.repo.IViewRepo;
 import com.matreshka.feed_service.internal.repo.port.IVideoCacheRepo;
-import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -95,7 +95,7 @@ class VideoServiceTest {
     @Test
     void getVideoThrowsWhenMissing() {
         assertThatThrownBy(() -> videoService.getVideo("u", videoId))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -149,7 +149,7 @@ class VideoServiceTest {
         when(userRepo.existsById("u")).thenReturn(false);
 
         assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         verify(favoriteVideoRepo, never()).save(any());
     }
 
@@ -160,7 +160,7 @@ class VideoServiceTest {
         when(videoRepo.existsById(videoId)).thenReturn(false);
 
         assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         verify(favoriteVideoRepo, never()).save(any());
     }
 
@@ -224,7 +224,7 @@ class VideoServiceTest {
     @Test
     void deleteVideoMissingThrowsNotFound() {
         assertThatThrownBy(() -> videoService.deleteVideo(new DeleteVideoRequestDTO(videoId, "key"), "owner"))
-                .isInstanceOf(EntityNotFoundException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -256,7 +256,7 @@ class VideoServiceTest {
     void getUserViewsThrowsForUnknownUser() {
         when(userRepo.findByIdWithVideos("u")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> videoService.getUserViews("u")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> videoService.getUserViews("u")).isInstanceOf(NotFoundException.class);
         verifyNoInteractions(userMapper);
     }
 

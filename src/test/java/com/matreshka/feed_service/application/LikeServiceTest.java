@@ -1,6 +1,7 @@
 package com.matreshka.feed_service.application;
 
 import com.matreshka.feed_service.delivery.http.dto.LikeRequestDTO;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.repo.ILikeRepo;
 import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
@@ -60,7 +61,7 @@ class LikeServiceTest {
         when(videoRepo.existsById(videoId)).thenReturn(false);
 
         assertThatThrownBy(() -> likeService.like("u", new LikeRequestDTO(videoId.toString())))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         verifyNoInteractions(likeRepo);
     }
 
@@ -69,7 +70,7 @@ class LikeServiceTest {
         when(userRepo.existsById("u")).thenReturn(false);
 
         assertThatThrownBy(() -> likeService.like("u", new LikeRequestDTO(videoId.toString())))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         verifyNoInteractions(likeRepo);
     }
 

@@ -63,7 +63,7 @@ public class VideoController {
         try {
             videoUuid = UUID.fromString(dto.videoId());
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body("Invalid UUID format for videoId: " + dto.videoId());
+            return ResponseEntity.badRequest().body("Неверный формат идентификатора видео");
         }
 
         videoService.markAsFavorite(userId, videoUuid);
@@ -84,7 +84,7 @@ public class VideoController {
             videoService.unmarkAsFavorite(userId, videoUuid);
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body("Неверный формат video id " + dto.videoId());
+            return ResponseEntity.badRequest().body("Неверный формат идентификатора видео");
         }
     }
 

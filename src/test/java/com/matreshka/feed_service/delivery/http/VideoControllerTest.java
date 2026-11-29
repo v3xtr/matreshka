@@ -5,6 +5,7 @@ import com.matreshka.feed_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.feed_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.feed_service.delivery.http.dto.DeleteVideoRequestDTO;
 import com.matreshka.feed_service.internal.ForbiddenException;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.configs.SecurityConfig;
 import com.matreshka.feed_service.internal.infrastructure.persistence.VideoEntity;
 import com.matreshka.feed_service.internal.infrastructure.security.port.IJwtProvider;
@@ -79,18 +80,20 @@ class VideoControllerTest {
         mockMvc.perform(post("/api/feed/video/mark-as-favorite").cookie(auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"nope\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Неверный формат идентификатора видео"));
     }
 
     @Test
     void markAsFavoriteForUnknownUserIsNotFound() throws Exception {
-        doThrow(new IllegalArgumentException("Пользователь не найден: user-1"))
+        doThrow(new NotFoundException("Пользователь не найден"))
                 .when(videoService).markAsFavorite("user-1", videoId);
 
         mockMvc.perform(post("/api/feed/video/mark-as-favorite").cookie(auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"" + videoId + "\"}"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Пользователь не найден"));
     }
 
     @Test
@@ -98,7 +101,8 @@ class VideoControllerTest {
         mockMvc.perform(post("/api/feed/video/mark-as-favorite").cookie(auth)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"videoId\":\"\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Идентификатор видео не может быть пустым"));
 
         verifyNoInteractions(videoService);
     }
@@ -135,11 +139,11 @@ class VideoControllerTest {
     void missingVideoMapsToNotFoundWithoutLeakingTraceContext() throws Exception {
         MDC.put("traceId", "trace-1");
         MDC.put("spanId", "span-1");
-        when(videoService.getVideo("user-1", videoId)).thenThrow(new IllegalArgumentException("missing"));
+        when(videoService.getVideo("user-1", videoId)).thenThrow(new NotFoundException("Видео не найдено"));
 
         mockMvc.perform(get("/api/feed/video/{id}", videoId).cookie(auth))
                 .andExpect(status().isNotFound())
-                .andExpect(content().string("missing"))
+                .andExpect(content().string("Видео не найдено"))
                 .andExpect(content().string(not(containsString("trace-1"))))
                 .andExpect(content().string(not(containsString("span-1"))))
                 .andExpect(header().doesNotExist("traceparent"))
@@ -153,6 +157,7 @@ class VideoControllerTest {
 
         mockMvc.perform(get("/api/feed/video/{id}", videoId).cookie(auth))
                 .andExpect(status().isInternalServerError())
+                .andExpect(content().string("Внутренняя ошибка сервера"))
                 .andExpect(content().string(not(containsString("boom"))))
                 .andExpect(content().string(not(containsString("traceId"))));
     }
@@ -163,5 +168,42 @@ class VideoControllerTest {
                 .andExpect(status().isOk());
 
         verify(videoService).getVideosWelcome(argThat(r -> r.page() == 1 && r.size() == 2));
+    }
+
+    @Test
+    void deleteMissingVideoIsNotFound() throws Exception {
+        when(videoService.deleteVideo(any(DeleteVideoRequestDTO.class), eq("user-1")))
+                .thenThrow(new NotFoundException("Не найдено"));
+
+        mockMvc.perform(delete("/api/feed/video").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"" + videoId + "\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Не найдено"));
+
+        verifyNoInteractions(brokerProducer);
+    }
+
+    @Test
+    void nonUuidVideoIdIsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/feed/video/{id}", "not-a-uuid").cookie(auth))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
+
+        verifyNoInteractions(videoService);
+    }
+
+    @Test
+    void unknownPathIsNotFound() throws Exception {
+        mockMvc.perform(get("/api/feed/video/a/b").cookie(auth))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Не найдено"));
+    }
+
+    @Test
+    void unsupportedMethodIsMethodNotAllowed() throws Exception {
+        mockMvc.perform(put("/api/feed/video/add-view").cookie(auth))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().string("Метод не поддерживается"));
     }
 }
