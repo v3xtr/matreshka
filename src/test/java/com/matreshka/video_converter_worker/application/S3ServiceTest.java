@@ -43,6 +43,7 @@ class S3ServiceTest {
     void setUp() {
         s3Service = new S3Service(s3Client);
         ReflectionTestUtils.setField(s3Service, "bucketName", BUCKET);
+        ReflectionTestUtils.setField(s3Service, "endpoint", "https://s3.example.com/");
     }
 
     @Test
@@ -71,7 +72,7 @@ class S3ServiceTest {
         File file = Files.writeString(dir.resolve("output.mp4"), "converted").toFile();
 
         new ApplicationContextRunner()
-                .withPropertyValues("aws.s3.bucket-name=" + BUCKET)
+                .withPropertyValues("aws.s3.bucket-name=" + BUCKET, "aws.s3.endpoint=https://s3.example.com")
                 .withBean(S3Client.class, () -> s3Client)
                 .withBean(S3Service.class)
                 .run(context -> context.getBean(S3Service.class).upload(file));
@@ -112,5 +113,11 @@ class S3ServiceTest {
         File second = Files.writeString(dir.resolve("b.mp4"), "b").toFile();
 
         assertThat(s3Service.upload(first)).isNotEqualTo(s3Service.upload(second));
+    }
+
+    @Test
+    void buildsPathStylePublicUrlForKey() {
+        assertThat(s3Service.publicUrl("processed/1.mp4"))
+                .isEqualTo("https://s3.example.com/" + BUCKET + "/processed/1.mp4");
     }
 }

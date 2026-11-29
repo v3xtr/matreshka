@@ -1,6 +1,7 @@
 package com.matreshka.video_converter_worker.delivery.broker;
 
 import com.matreshka.video_converter_worker.delivery.broker.dto.VideoErrorEvent;
+import com.matreshka.video_converter_worker.delivery.broker.dto.VideoEvent;
 import com.matreshka.video_converter_worker.delivery.broker.dto.VideoResultEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,14 +25,19 @@ class BrokerProducerTest {
     @InjectMocks
     private BrokerProducer producer;
 
+    private static final VideoEvent SOURCE = new VideoEvent("video-1", "clip.mov", "desc", "mov", "raw/1.mov",
+            "https://cdn/raw/1.mov", "thumbnails/1.jpg", "ADVERT_MEDIA", "video/quicktime", "user-1", "title", "advert-1");
+
     @Test
     void sendsSuccessEventToSuccessBinding() {
         when(streamBridge.send(anyString(), any())).thenReturn(true);
 
-        producer.sendSuccess("video-1", "processed/1.mp4", "advert-1");
+        producer.sendSuccess(SOURCE, "processed/1.mp4", "https://s3/bucket/processed/1.mp4");
 
-        verify(streamBridge).send("video-success-out-0",
-                new VideoResultEvent("video-1", "processed/1.mp4", "SUCCESS", "advert-1"));
+        verify(streamBridge).send("video-success-out-0", new VideoResultEvent(
+                "video-1", "processed/1.mp4", "SUCCESS",
+                "video-1", "clip.mov", "desc", "mp4", "processed/1.mp4", "https://s3/bucket/processed/1.mp4",
+                "thumbnails/1.jpg", "ADVERT_MEDIA", "video/mp4", "user-1", "title", "advert-1"));
     }
 
     @Test
@@ -48,7 +54,7 @@ class BrokerProducerTest {
         when(streamBridge.send(anyString(), any())).thenReturn(false);
 
         assertThatCode(() -> {
-            producer.sendSuccess("video-1", "processed/1.mp4", "advert-1");
+            producer.sendSuccess(SOURCE, "processed/1.mp4", "https://s3/bucket/processed/1.mp4");
             producer.sendError("video-1", "boom");
         }).doesNotThrowAnyException();
     }

@@ -1,6 +1,7 @@
 package com.matreshka.video_converter_worker.delivery.broker;
 
 import com.matreshka.video_converter_worker.delivery.broker.dto.VideoErrorEvent;
+import com.matreshka.video_converter_worker.delivery.broker.dto.VideoEvent;
 import com.matreshka.video_converter_worker.delivery.broker.dto.VideoResultEvent;
 import com.matreshka.video_converter_worker.delivery.broker.port.IBrokerProducer;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +16,15 @@ public class BrokerProducer implements IBrokerProducer {
 
     private final StreamBridge streamBridge;
 
-    public void sendSuccess(String videoId, String resultUrl, String advertId) {
+    public void sendSuccess(VideoEvent source, String s3Key, String cdnUrl) {
+        String videoId = source.id();
         log.info("Отправляю успешный результат для видео: {}", videoId);
 
-        VideoResultEvent event = new VideoResultEvent(videoId, resultUrl, "SUCCESS", advertId);
+        VideoResultEvent event = new VideoResultEvent(
+                videoId, s3Key, "SUCCESS",
+                videoId, source.fileName(), source.description(), "mp4", s3Key, cdnUrl,
+                source.thumbnailUrl(), source.type(), "video/mp4", source.userId(), source.title(), source.advertId()
+        );
 
         boolean sent = streamBridge.send("video-success-out-0", event);
 

@@ -21,7 +21,7 @@ class BrokerConsumerTest {
 
     @Test
     void delegatesConsumedEventToProcessor() {
-        VideoEvent event = new VideoEvent("video-1", "raw/1.mp4", "advert-1");
+        VideoEvent event = new VideoEvent("video-1", "clip.mov", "desc", "mov", "raw/1.mov", null, null, "ADVERT_MEDIA", "video/quicktime", "user-1", "title", "advert-1");
 
         consumer.consumeMessage().accept(event);
 

@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class VideoProcessorTest {
 
-    private static final VideoEvent EVENT = new VideoEvent("video-1", "raw/video-1.mp4", "advert-1");
+    private static final VideoEvent EVENT = new VideoEvent("video-1", "clip.mov", "desc", "mov", "raw/video-1.mov", "https://cdn/raw/video-1.mov", "thumbnails/1.jpg", "ADVERT_MEDIA", "video/quicktime", "user-1", "title", "advert-1");
 
     @Mock
     private IS3Service s3;
@@ -64,17 +64,18 @@ class VideoProcessorTest {
 
     @Test
     void runsDownloadConvertUploadAndReportsSuccess() {
-        when(s3.download(EVENT.url())).thenReturn(input);
+        when(s3.download(EVENT.s3Key())).thenReturn(input);
         when(converter.convert(input)).thenReturn(output);
         when(s3.upload(output)).thenReturn("processed/result.mp4");
+        when(s3.publicUrl("processed/result.mp4")).thenReturn("https://s3/bucket/processed/result.mp4");
 
         processor.processVideo(EVENT);
 
         InOrder order = inOrder(s3, converter, producer);
-        order.verify(s3).download(EVENT.url());
+        order.verify(s3).download(EVENT.s3Key());
         order.verify(converter).convert(input);
         order.verify(s3).upload(output);
-        order.verify(producer).sendSuccess("video-1", "processed/result.mp4", "advert-1");
+        order.verify(producer).sendSuccess(EVENT, "processed/result.mp4", "https://s3/bucket/processed/result.mp4");
         verify(producer, never()).sendError(anyString(), anyString());
         assertThat(input).doesNotExist();
         assertThat(output).doesNotExist();
@@ -82,7 +83,7 @@ class VideoProcessorTest {
 
     @Test
     void reportsErrorAndSkipsRemainingStagesWhenDownloadFails() {
-        when(s3.download(EVENT.url())).thenThrow(new RuntimeException("no such key"));
+        when(s3.download(EVENT.s3Key())).thenThrow(new RuntimeException("no such key"));
 
         processor.processVideo(EVENT);
 
@@ -93,7 +94,7 @@ class VideoProcessorTest {
 
     @Test
     void reportsErrorWhenConversionFails() {
-        when(s3.download(EVENT.url())).thenReturn(input);
+        when(s3.download(EVENT.s3Key())).thenReturn(input);
         when(converter.convert(input)).thenThrow(new RuntimeException("ffmpeg failed"));
 
         processor.processVideo(EVENT);
@@ -105,7 +106,7 @@ class VideoProcessorTest {
 
     @Test
     void reportsErrorWhenUploadFails() {
-        when(s3.download(EVENT.url())).thenReturn(input);
+        when(s3.download(EVENT.s3Key())).thenReturn(input);
         when(converter.convert(input)).thenReturn(output);
         when(s3.upload(output)).thenThrow(new RuntimeException("upload refused"));
 
@@ -119,7 +120,7 @@ class VideoProcessorTest {
     private void assertErrorReported(String cause) {
         ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
         verify(producer).sendError(eq("video-1"), message.capture());
-        verify(producer, never()).sendSuccess(anyString(), anyString(), anyString());
+        verify(producer, never()).sendSuccess(any(), anyString(), anyString());
         assertThat(message.getValue()).contains(cause);
     }
 }
