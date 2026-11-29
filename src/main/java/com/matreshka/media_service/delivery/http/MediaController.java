@@ -44,7 +44,7 @@ public class MediaController {
             @AuthenticationPrincipal String userId
     ) throws BadRequestException {
         if (userId == null || "anonymousUser".equals(userId)) {
-            throw new UnAuthorizedException("Unauthorized");
+            throw new UnAuthorizedException("Требуется авторизация");
         }
 
         List<MediaResponseDTO> medias = mediaService.create(mediaCreateRequestDTO, userId);
@@ -65,8 +65,14 @@ public class MediaController {
     public ResponseEntity<List<MediaResponseDTO>> getUserMedia(
             @PathVariable String type,
             @AuthenticationPrincipal String userId
-    ) {
-        List<MediaResponseDTO> userMedias = mediaService.getUserMediaByType(userId, MEDIA_TYPE.valueOf(type.toUpperCase()));
+    ) throws BadRequestException {
+        MEDIA_TYPE mediaType;
+        try {
+            mediaType = MEDIA_TYPE.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Некорректный запрос");
+        }
+        List<MediaResponseDTO> userMedias = mediaService.getUserMediaByType(userId, mediaType);
         return ResponseEntity.status(HttpStatus.OK).body(userMedias);
     }
 

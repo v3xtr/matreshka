@@ -31,7 +31,7 @@ class MediaControllerAdviceTest {
         ResponseEntity<String> response = advice.handleInternalServerError(new IllegalStateException("secret detail"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(response.getBody()).isEqualTo("Внутряняя ошибка сервера");
+        assertThat(response.getBody()).isEqualTo("Внутренняя ошибка сервера");
         assertThat(response.getHeaders().isEmpty()).isTrue();
     }
 
@@ -49,7 +49,7 @@ class MediaControllerAdviceTest {
         ResponseEntity<String> response = advice.handleUnAuthorizedException(new UnAuthorizedException("nope"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(response.getBody()).isEqualTo("nope");
+        assertThat(response.getBody()).isEqualTo("Требуется авторизация");
         assertThat(response.getHeaders().isEmpty()).isTrue();
     }
 }

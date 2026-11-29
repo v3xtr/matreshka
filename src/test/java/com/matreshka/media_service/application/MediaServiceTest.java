@@ -137,7 +137,7 @@ class MediaServiceTest {
 
         assertThatThrownBy(() -> mediaService.create(List.of(dto), "u1"))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessage("Internal Server Error");
+                .hasMessage("Внутренняя ошибка сервера");
     }
 
     @Test

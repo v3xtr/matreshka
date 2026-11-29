@@ -76,7 +76,7 @@ class MediaControllerTest {
         try {
             mockMvc.perform(post("/api/media/create").contentType(MediaType.APPLICATION_JSON).content(BODY))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(content().string("Unauthorized"))
+                    .andExpect(content().string("Требуется авторизация"))
                     .andExpect(header().doesNotExist("X-Trace-Id"))
                     .andExpect(header().doesNotExist("traceparent"))
                     .andExpect(header().doesNotExist("b3"));
@@ -128,10 +128,38 @@ class MediaControllerTest {
     }
 
     @Test
-    void unknownTypeIsInternalErrorWithMessage() throws Exception {
+    void unknownTypeIsBadRequest() throws Exception {
         mockMvc.perform(get("/api/media/audio").cookie(AUTH))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string("Внутряняя ошибка сервера"));
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
+    }
+
+    @Test
+    void unknownPathIsNotFound() throws Exception {
+        mockMvc.perform(get("/api/media/a/b").cookie(AUTH))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("Не найдено"));
+    }
+
+    @Test
+    void unsupportedMethodIsMethodNotAllowed() throws Exception {
+        mockMvc.perform(put("/api/media/presigned").cookie(AUTH))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().string("Метод не поддерживается"));
+    }
+
+    @Test
+    void videosWithoutUserIdIsBadRequest() throws Exception {
+        mockMvc.perform(get("/api/media/videos").param("other", "x").cookie(AUTH))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
+    }
+
+    @Test
+    void deleteWithNonUuidIdIsBadRequest() throws Exception {
+        mockMvc.perform(delete("/api/media").param("s3Key", "u1/k").param("id", "nope").cookie(AUTH))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Некорректный запрос"));
     }
 
     @Test

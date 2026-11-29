@@ -90,7 +90,7 @@ public class MediaService implements IMediaService {
             return saved.stream().map(mediaMapper::toResponseDTO).toList();
         } catch (Exception e) {
             log.error("DB Error: {}", e.getMessage(), e);
-            throw new RuntimeException("Internal Server Error");
+            throw new RuntimeException("Внутренняя ошибка сервера", e);
         }
     }
 
@@ -110,7 +110,7 @@ public class MediaService implements IMediaService {
             mediaRepo.deleteByS3Key(s3Key);
         }catch (Exception e){
             log.error("Error deleting video", e);
-            throw new RuntimeException("Внутряняя ошибка сервера");
+            throw new RuntimeException("Внутренняя ошибка сервера", e);
         }
     }
 
