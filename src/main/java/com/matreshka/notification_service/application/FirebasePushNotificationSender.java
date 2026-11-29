@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.concurrent.CompletionException;
 
 @Service
 @RequiredArgsConstructor
@@ -39,7 +40,8 @@ public class FirebasePushNotificationSender implements IPushNotificationSender {
                 .thenAccept(id -> log.info("Push delivered to: {}", id))
                 .exceptionally(ex -> {
                     log.error("Ошибка отправки пуша: {}", ex.getMessage());
-                    if (ex instanceof FirebaseMessagingException fme
+                    Throwable cause = ex instanceof CompletionException ? ex.getCause() : ex;
+                    if (cause instanceof FirebaseMessagingException fme
                             && fme.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED) {
                         onUnregisteredToken.run();
                     }

@@ -16,13 +16,30 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 
 @RequiredArgsConstructor
 @Component
 @Slf4j
 public class AuthFilter extends OncePerRequestFilter {
 
+    private static final Set<String> UNFILTERED_PATHS = Set.of(
+            "/actuator/health",
+            "/actuator/prometheus",
+            "/actuator/metrics",
+            "/favicon.ico"
+    );
+
+    private static final List<String> DOCS_PATH_PARTS = List.of("/api-docs", "/swagger-ui", "/webjars");
+
     private final IJwtProvider jwtProvider;
+
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return UNFILTERED_PATHS.contains(path) || DOCS_PATH_PARTS.stream().anyMatch(path::contains);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -30,46 +47,26 @@ public class AuthFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
 
         String path = request.getRequestURI();
-        log.info("[AuthFilter] Incoming path: {}", path);
-
-        if (path.contains("/api-docs") ||
-                path.contains("/v3/api-docs") ||
-                path.contains("/swagger-ui") ||
-                path.contains("/webjars") ||
-                path.equals("/favicon.ico")) {
-
-            log.debug("[AuthFilter] Skipping auth for swagger/docs path: {}", path);
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        if (path.equals("/actuator/health") ||
-                path.equals("/actuator/prometheus") ||
-                path.equals("/actuator/metrics")) {
-
-            log.debug("[AuthFilter] Skipping auth for actuator path: {}", path);
-            filterChain.doFilter(request, response);
-            return;
-        }
+        log.debug("[AuthFilter] Incoming path: {}", path);
 
         String token = null;
         Cookie[] cookies = request.getCookies();
 
         if (cookies != null) {
-            log.info("[AuthFilter] Cookies received: {}", cookies.length);
+            log.debug("[AuthFilter] Cookies received: {}", cookies.length);
             for (Cookie c : cookies) {
-                log.info("[AuthFilter] Cookie: name='{}', value='{}'", c.getName(), c.getValue());
+                log.debug("[AuthFilter] Cookie present: name='{}'", c.getName());
                 if ("access_token".equals(c.getName())) {
                     token = c.getValue();
                 }
             }
         } else {
-            log.warn("[AuthFilter] No cookies at all");
+            log.debug("[AuthFilter] No cookies at all");
         }
 
         if (token != null && jwtProvider.isValidToken(token)) {
             String userId = jwtProvider.extractUserId(token);
-            log.info("[AuthFilter] Token valid for user {} at {}", userId, path);
+            log.debug("[AuthFilter] Token valid for user {} at {}", userId, path);
 
             var auth = new UsernamePasswordAuthenticationToken(
                     userId,
@@ -78,10 +75,11 @@ public class AuthFilter extends OncePerRequestFilter {
             );
 
             SecurityContextHolder.getContext().setAuthentication(auth);
-            filterChain.doFilter(request, response);
+        } else if (token != null) {
+            log.warn("[AuthFilter] Rejected invalid access token for {}", path);
         } else {
-            log.warn("[AuthFilter] No valid token for {}, token={}", path, token);
-            filterChain.doFilter(request, response);
+            log.debug("[AuthFilter] No access token presented for {}", path);
         }
+        filterChain.doFilter(request, response);
     }
 }
