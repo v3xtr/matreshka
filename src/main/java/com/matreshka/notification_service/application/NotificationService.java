@@ -42,7 +42,7 @@ public class NotificationService implements INotificationService {
     public void sendPush(String fromUserId, String userId, String messageBody) {
         Optional<String> tokenOpt = pushTokenRepo.findByUserId(userId).map(PushTokenEntity::getToken);
         if (tokenOpt.isEmpty()) {
-            log.info("Нет push-токена для userId {}, пропускаю отправку", userId);
+            log.info("No push token for userId {}, skipping send", userId);
             return;
         }
         String token = tokenOpt.get();
@@ -59,7 +59,7 @@ public class NotificationService implements INotificationService {
                 data,
                 () -> {
                     pushTokenRepo.deleteByUserId(userId);
-                    log.info("Удалён неактуальный push-токен для userId {}", userId);
+                    log.info("Removed stale push token for userId {}", userId);
                 }
         );
     }

@@ -24,7 +24,7 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
             String jsonValue = objectMapper.writeValueAsString(notificationEvent);
             redisTemplate.opsForValue().set(notificationEvent.receiverId(), jsonValue);
         }catch (Exception e){
-            log.error("[NotificationCacheRepo saveToCache]: Ошибка при сохранении в кэш", e);
+            log.error("[NotificationCacheRepo saveToCache]: Failed to save to cache", e);
             throw new RuntimeException("Internal Server Error");
         }
     }
@@ -56,7 +56,7 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
         try {
             return objectMapper.readValue(json, ChatNotificationEvent.class);
         } catch (Exception e) {
-            log.error("[NotificationCacheRepo deserialize]: Ошибка десериализации: {}", e.getMessage());
+            log.error("[NotificationCacheRepo deserialize]: Failed to deserialize: {}", e.getMessage());
             return null;
         }
     }
