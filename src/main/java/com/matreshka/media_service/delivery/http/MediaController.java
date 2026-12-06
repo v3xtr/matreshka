@@ -5,10 +5,12 @@ import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.media_service.delivery.http.dto.MediaCreateRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlRequestDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadAbortRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadCompleteRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
-import com.matreshka.media_service.internal.infrastructure.exception.UnAuthorizedException;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.coyote.BadRequestException;
@@ -29,24 +31,38 @@ public class MediaController {
     private final IMediaService mediaService;
     private final IBrokerProducer brokerProducer;
 
-    @PostMapping("/presigned")
-    public ResponseEntity<PresignedUrlResponseDTO> generatePreSignedUrl(
+    @PostMapping("/uploads")
+    public ResponseEntity<UploadInitResponseDTO> initiateUpload(
             @AuthenticationPrincipal String userId,
-            @RequestBody PresignedUrlRequestDTO requestDTO
-    ) {
-        PresignedUrlResponseDTO response = mediaService.generatePresignedUrl(userId, requestDTO);
-        return ResponseEntity.status(HttpStatus.OK).body(response);
+            @Valid @RequestBody UploadInitRequestDTO requestDTO
+    ) throws BadRequestException {
+        return ResponseEntity.status(HttpStatus.CREATED).body(mediaService.initiateUpload(userId, requestDTO));
     }
-    
+
+    @PostMapping("/uploads/complete")
+    public ResponseEntity<Void> completeUpload(
+            @AuthenticationPrincipal String userId,
+            @Valid @RequestBody UploadCompleteRequestDTO requestDTO
+    ) throws BadRequestException {
+        mediaService.completeUpload(userId, requestDTO);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/uploads/abort")
+    public ResponseEntity<Void> abortUpload(
+            @AuthenticationPrincipal String userId,
+            @Valid @RequestBody UploadAbortRequestDTO requestDTO
+    ) {
+        mediaService.abortUpload(userId, requestDTO);
+        return ResponseEntity.noContent().build();
+    }
+
+
     @PostMapping("/create")
     public ResponseEntity<List<MediaResponseDTO>> createMedia(
             @RequestBody List<MediaCreateRequestDTO> mediaCreateRequestDTO,
             @AuthenticationPrincipal String userId
     ) throws BadRequestException {
-        if (userId == null || "anonymousUser".equals(userId)) {
-            throw new UnAuthorizedException("Требуется авторизация");
-        }
-
         List<MediaResponseDTO> medias = mediaService.create(mediaCreateRequestDTO, userId);
 
         List<MediaResponseDTO> videos = medias.stream()
@@ -84,11 +100,12 @@ public class MediaController {
 
     @DeleteMapping
     public ResponseEntity<String> delete(
+            @AuthenticationPrincipal String userId,
             @RequestParam("s3Key") String s3Key,
             @RequestParam("id") UUID id
-            ) {
+    ) {
         log.info("[MediaController] Request to delete s3Key: {}", s3Key);
-        mediaService.deleteVideo(s3Key);
+        mediaService.deleteVideo(userId, s3Key);
         brokerProducer.deleteMedia(new MediaDeleteEvent(id, s3Key));
         return ResponseEntity.status(HttpStatus.OK).body("Вы успешно удалили Медиа");
     }

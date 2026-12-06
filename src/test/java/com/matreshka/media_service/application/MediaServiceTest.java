@@ -4,15 +4,20 @@ import com.matreshka.media_service.application.port.IS3Service;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.http.dto.MediaCreateRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlRequestDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.CompletedPartDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadAbortRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadCompleteRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
+import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.media_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.mapper.IMediaMapper;
 import com.matreshka.media_service.internal.repo.IMediaRepo;
 import com.matreshka.media_service.internal.repo.IUserRepo;
 import org.apache.coyote.BadRequestException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +35,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +55,12 @@ class MediaServiceTest {
     @InjectMocks
     private MediaService mediaService;
 
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(mediaService, "partSize", 10L);
+        ReflectionTestUtils.setField(mediaService, "maxSize", 100L);
+    }
+
     @ParameterizedTest
     @CsvSource({
             "video/mp4, videos, mp4",
@@ -54,23 +68,71 @@ class MediaServiceTest {
             "review/jpeg, review_photo, jpeg",
             "plain, photos, bin"
     })
-    void generatePresignedUrlBuildsKeyFromContentType(String type, String folder, String extension) {
-        when(s3Service.generatePresignedPutUrl(anyString())).thenReturn("https://signed");
+    void initiateUploadBuildsKeyFromContentType(String type, String folder, String extension) throws Exception {
+        when(s3Service.createMultipartUpload(anyString(), eq(type))).thenReturn("up-1");
+        when(s3Service.presignUploadPart(anyString(), eq("up-1"), anyInt())).thenReturn("https://part");
 
-        PresignedUrlResponseDTO response = mediaService.generatePresignedUrl("u1", new PresignedUrlRequestDTO("f", type));
+        UploadInitResponseDTO response = mediaService.initiateUpload("u1", new UploadInitRequestDTO("f", type, 5));
 
-        assertThat(response.url()).isEqualTo("https://signed");
         assertThat(response.s3Key()).matches("u1/" + folder + "/[0-9a-f-]{36}\\." + extension);
-        verify(s3Service).generatePresignedPutUrl(response.s3Key());
+        assertThat(response.uploadId()).isEqualTo("up-1");
+        verify(s3Service).createMultipartUpload(response.s3Key(), type);
     }
 
     @Test
-    void generatePresignedUrlHandlesMissingType() {
-        when(s3Service.generatePresignedPutUrl(anyString())).thenReturn("https://signed");
+    void initiateUploadPresignsOneUrlPerPart() throws Exception {
+        when(s3Service.createMultipartUpload(anyString(), anyString())).thenReturn("up-1");
+        when(s3Service.presignUploadPart(anyString(), eq("up-1"), anyInt()))
+                .thenAnswer(inv -> "https://part/" + inv.getArgument(2));
 
-        PresignedUrlResponseDTO response = mediaService.generatePresignedUrl("u1", new PresignedUrlRequestDTO("f", null));
+        UploadInitResponseDTO response = mediaService.initiateUpload("u1", new UploadInitRequestDTO("f", "video/mp4", 25));
 
-        assertThat(response.s3Key()).startsWith("u1/photos/").endsWith(".bin");
+        assertThat(response.partSize()).isEqualTo(10);
+        assertThat(response.parts()).extracting(part -> part.partNumber()).containsExactly(1, 2, 3);
+        assertThat(response.parts()).extracting(part -> part.url())
+                .containsExactly("https://part/1", "https://part/2", "https://part/3");
+    }
+
+    @Test
+    void initiateUploadRejectsTooLargeFile() {
+        assertThatThrownBy(() -> mediaService.initiateUpload("u1", new UploadInitRequestDTO("f", "video/mp4", 101)))
+                .isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(s3Service);
+    }
+
+    @Test
+    void completeUploadDelegatesToS3() throws Exception {
+        List<CompletedPartDTO> parts = List.of(new CompletedPartDTO(2, "e2"), new CompletedPartDTO(1, "e1"));
+
+        mediaService.completeUpload("u1", new UploadCompleteRequestDTO("u1/videos/a.mp4", "up-1", parts));
+
+        verify(s3Service).completeMultipartUpload("u1/videos/a.mp4", "up-1", parts);
+    }
+
+    @Test
+    void completeUploadRejectsForeignKey() {
+        UploadCompleteRequestDTO dto = new UploadCompleteRequestDTO("u2/videos/a.mp4", "up-1", List.of(new CompletedPartDTO(1, "e1")));
+
+        assertThatThrownBy(() -> mediaService.completeUpload("u1", dto)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(s3Service);
+    }
+
+    @Test
+    void completeUploadRejectsDuplicatePartNumbers() {
+        UploadCompleteRequestDTO dto = new UploadCompleteRequestDTO("u1/videos/a.mp4", "up-1",
+                List.of(new CompletedPartDTO(1, "e1"), new CompletedPartDTO(1, "e2")));
+
+        assertThatThrownBy(() -> mediaService.completeUpload("u1", dto)).isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(s3Service);
+    }
+
+    @Test
+    void abortUploadDelegatesForOwnKeyOnly() {
+        mediaService.abortUpload("u1", new UploadAbortRequestDTO("u1/videos/a.mp4", "up-1"));
+        verify(s3Service).abortMultipartUpload("u1/videos/a.mp4", "up-1");
+
+        assertThatThrownBy(() -> mediaService.abortUpload("u1", new UploadAbortRequestDTO("u2/videos/a.mp4", "up-2")))
+                .isInstanceOf(ForbiddenException.class);
     }
 
     @Test
@@ -210,17 +272,30 @@ class MediaServiceTest {
     }
 
     @Test
-    void deleteByS3KeyDelegatesToRepo() {
-        mediaService.deleteVideo("k");
+    void deleteByS3KeyDelegatesToRepoForOwner() {
+        MediaEntity owned = entity("u1/videos/a.mp4");
+        owned.setUser(new UserEntity("u1", null));
+        when(mediaRepo.findByS3Key("u1/videos/a.mp4")).thenReturn(Optional.of(owned));
 
-        verify(mediaRepo).deleteByS3Key("k");
+        mediaService.deleteVideo("u1", "u1/videos/a.mp4");
+
+        verify(mediaRepo).deleteByS3Key("u1/videos/a.mp4");
     }
 
     @Test
-    void deleteByS3KeyWrapsFailure() {
-        doThrow(new IllegalStateException()).when(mediaRepo).deleteByS3Key("k");
+    void deleteByS3KeyRejectsForeignKey() {
+        assertThatThrownBy(() -> mediaService.deleteVideo("u1", "u2/videos/a.mp4")).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(mediaRepo);
+    }
 
-        assertThatThrownBy(() -> mediaService.deleteVideo("k")).isInstanceOf(RuntimeException.class);
+    @Test
+    void deleteByS3KeyRejectsMediaOwnedByAnotherUser() {
+        MediaEntity foreign = entity("u1/videos/a.mp4");
+        foreign.setUser(new UserEntity("u2", null));
+        when(mediaRepo.findByS3Key("u1/videos/a.mp4")).thenReturn(Optional.of(foreign));
+
+        assertThatThrownBy(() -> mediaService.deleteVideo("u1", "u1/videos/a.mp4")).isInstanceOf(ForbiddenException.class);
+        verify(mediaRepo, never()).deleteByS3Key(anyString());
     }
 
     private static MediaEntity entity(String s3Key) {

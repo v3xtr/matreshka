@@ -1,6 +1,6 @@
 package com.matreshka.media_service.delivery.http;
 
-import com.matreshka.media_service.internal.infrastructure.exception.UnAuthorizedException;
+import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import org.apache.coyote.BadRequestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,11 +47,29 @@ class MediaControllerAdviceTest {
     }
 
     @Test
-    void unauthorizedExposesOnlyMessage() {
-        ResponseEntity<String> response = advice.handleUnAuthorizedException(new UnAuthorizedException("nope"));
+    void forbiddenReturnsPredefinedMessage() {
+        ResponseEntity<String> response = advice.handleForbidden(new ForbiddenException("details"));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(response.getBody()).isEqualTo("Требуется авторизация");
-        assertThat(response.getHeaders().isEmpty()).isTrue();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody()).isEqualTo("Доступ запрещён");
+    }
+
+    @Test
+    void s3ClientErrorsBecomeBadRequest() {
+        S3Exception noSuchUpload = (S3Exception) S3Exception.builder().statusCode(404).message("NoSuchUpload").build();
+
+        ResponseEntity<String> response = advice.handleS3(noSuchUpload);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isEqualTo("Некорректный запрос");
+    }
+
+    @Test
+    void s3ServerErrorsBecomeBadGatewayWithoutDetails() {
+        S3Exception serverError = (S3Exception) S3Exception.builder().statusCode(500).message("internal s3 detail").build();
+
+        assertThat(advice.handleS3(serverError).getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(advice.handleS3(serverError).getBody()).isEqualTo("Ошибка внешнего сервиса");
+        assertThat(advice.handleSdk(SdkClientException.create("connection refused")).getBody()).isEqualTo("Ошибка внешнего сервиса");
     }
 }

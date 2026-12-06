@@ -4,8 +4,13 @@ import com.matreshka.media_service.application.port.IMediaService;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlRequestDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.CompletedPartDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadAbortRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadCompleteRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadPartUrlDTO;
+import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.media_service.internal.configs.SecurityConfig;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
 import com.matreshka.media_service.internal.infrastructure.security.port.IJwtProvider;
@@ -57,16 +62,69 @@ class MediaControllerTest {
     }
 
     @Test
-    void presignedUsesAuthenticatedUser() throws Exception {
-        when(mediaService.generatePresignedUrl(eq("u1"), any(PresignedUrlRequestDTO.class)))
-                .thenReturn(new PresignedUrlResponseDTO("https://signed", "u1/photos/x.png"));
+    void initiateUploadUsesAuthenticatedUser() throws Exception {
+        when(mediaService.initiateUpload(eq("u1"), any(UploadInitRequestDTO.class)))
+                .thenReturn(new UploadInitResponseDTO("up-1", "u1/videos/x.mp4", 10, List.of(new UploadPartUrlDTO(1, "https://part/1"))));
 
-        mockMvc.perform(post("/api/media/presigned").cookie(AUTH)
+        mockMvc.perform(post("/api/media/uploads").cookie(AUTH)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fileName\":\"x.png\",\"type\":\"image/png\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.url").value("https://signed"))
-                .andExpect(jsonPath("$.s3Key").value("u1/photos/x.png"));
+                        .content("{\"fileName\":\"x.mp4\",\"type\":\"video/mp4\",\"size\":5}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.uploadId").value("up-1"))
+                .andExpect(jsonPath("$.s3Key").value("u1/videos/x.mp4"))
+                .andExpect(jsonPath("$.partSize").value(10))
+                .andExpect(jsonPath("$.parts[0].partNumber").value(1))
+                .andExpect(jsonPath("$.parts[0].url").value("https://part/1"));
+    }
+
+    @Test
+    void initiateUploadWithoutTokenIsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/media/uploads")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"video/mp4\",\"size\":5}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Требуется авторизация"));
+        verifyNoInteractions(mediaService);
+    }
+
+    @Test
+    void initiateUploadWithInvalidBodyReturnsRussianValidationMessage() throws Exception {
+        mockMvc.perform(post("/api/media/uploads").cookie(AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"video/mp4\",\"size\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Размер файла должен быть больше нуля"));
+        verifyNoInteractions(mediaService);
+    }
+
+    @Test
+    void completeUploadPassesPartsToService() throws Exception {
+        mockMvc.perform(post("/api/media/uploads/complete").cookie(AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"s3Key\":\"u1/videos/x.mp4\",\"uploadId\":\"up-1\",\"parts\":[{\"partNumber\":1,\"eTag\":\"e1\"}]}"))
+                .andExpect(status().isNoContent());
+
+        verify(mediaService).completeUpload("u1",
+                new UploadCompleteRequestDTO("u1/videos/x.mp4", "up-1", List.of(new CompletedPartDTO(1, "e1"))));
+    }
+
+    @Test
+    void completeUploadWithoutPartsIsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/media/uploads/complete").cookie(AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"s3Key\":\"u1/videos/x.mp4\",\"uploadId\":\"up-1\",\"parts\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Не переданы части файла"));
+    }
+
+    @Test
+    void abortUploadDelegatesToService() throws Exception {
+        mockMvc.perform(post("/api/media/uploads/abort").cookie(AUTH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"s3Key\":\"u1/videos/x.mp4\",\"uploadId\":\"up-1\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(mediaService).abortUpload("u1", new UploadAbortRequestDTO("u1/videos/x.mp4", "up-1"));
     }
 
     @Test
@@ -143,7 +201,7 @@ class MediaControllerTest {
 
     @Test
     void unsupportedMethodIsMethodNotAllowed() throws Exception {
-        mockMvc.perform(put("/api/media/presigned").cookie(AUTH))
+        mockMvc.perform(put("/api/media/uploads").cookie(AUTH))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(content().string("Метод не поддерживается"));
     }
@@ -179,8 +237,26 @@ class MediaControllerTest {
         mockMvc.perform(delete("/api/media").cookie(AUTH).param("s3Key", "k").param("id", id.toString()))
                 .andExpect(status().isOk());
 
-        verify(mediaService).deleteVideo("k");
+        verify(mediaService).deleteVideo("u1", "k");
         verify(brokerProducer).deleteMedia(new MediaDeleteEvent(id, "k"));
+    }
+
+    @Test
+    void deleteOfForeignMediaIsForbiddenAndNotPublished() throws Exception {
+        doThrow(new ForbiddenException("Доступ запрещён")).when(mediaService).deleteVideo("u1", "u2/k");
+
+        mockMvc.perform(delete("/api/media").cookie(AUTH).param("s3Key", "u2/k").param("id", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string("Доступ запрещён"));
+
+        verifyNoInteractions(brokerProducer);
+    }
+
+    @Test
+    void deleteWithoutTokenIsUnauthorized() throws Exception {
+        mockMvc.perform(delete("/api/media").param("s3Key", "u1/k").param("id", UUID.randomUUID().toString()))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(mediaService, brokerProducer);
     }
 
     private static MediaResponseDTO media(String type) {

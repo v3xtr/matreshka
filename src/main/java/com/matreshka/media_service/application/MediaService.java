@@ -3,11 +3,16 @@ package com.matreshka.media_service.application;
 import com.matreshka.media_service.application.port.IMediaService;
 import com.matreshka.media_service.application.port.IS3Service;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
+import com.matreshka.media_service.delivery.http.dto.CompletedPartDTO;
 import com.matreshka.media_service.delivery.http.dto.MediaCreateRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlRequestDTO;
-import com.matreshka.media_service.delivery.http.dto.PresignedUrlResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadAbortRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadCompleteRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
+import com.matreshka.media_service.delivery.http.dto.UploadPartUrlDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
+import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.media_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.mapper.IMediaMapper;
@@ -18,12 +23,14 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.coyote.BadRequestException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -35,25 +42,51 @@ public class MediaService implements IMediaService {
     private final IMediaMapper mediaMapper;
     private final IUserRepo userRepo;
 
+    @Value("${media.upload.part-size}")
+    private long partSize;
+
+    @Value("${media.upload.max-size}")
+    private long maxSize;
+
     @Override
-    public PresignedUrlResponseDTO generatePresignedUrl(String userId, PresignedUrlRequestDTO dto) {
-        String type = dto.type();
-
-        String fileExtension = (type != null && type.contains("/"))
-                ? type.split("/")[1]
-                : "bin";
-
-        String folder;
-        
-        if (type != null && type.contains("review")) {
-            folder = "review_photo";
-        } else if (type != null && type.startsWith("video")) {
-            folder = "videos";
-        } else {
-            folder = "photos";
+    public UploadInitResponseDTO initiateUpload(String userId, UploadInitRequestDTO dto) throws BadRequestException {
+        if (dto.size() > maxSize) {
+            throw new BadRequestException("Файл слишком большой");
         }
 
-        return formPresignedUrl(userId, folder, fileExtension, type);
+        String type = dto.type();
+        String extension = type.contains("/") ? type.substring(type.indexOf('/') + 1) : "bin";
+        String folder = type.contains("review") ? "review_photo" : type.startsWith("video") ? "videos" : "photos";
+        String s3Key = String.format("%s/%s/%s.%s", userId, folder, UUID.randomUUID(), extension);
+
+        String uploadId = s3Service.createMultipartUpload(s3Key, type);
+        int partCount = (int) Math.max(1, (dto.size() + partSize - 1) / partSize);
+        List<UploadPartUrlDTO> parts = IntStream.rangeClosed(1, partCount)
+                .mapToObj(partNumber -> new UploadPartUrlDTO(partNumber, s3Service.presignUploadPart(s3Key, uploadId, partNumber)))
+                .toList();
+
+        log.info("Started multipart upload for user {}: key {}, {} parts", userId, s3Key, partCount);
+        return new UploadInitResponseDTO(uploadId, s3Key, partSize, parts);
+    }
+
+    @Override
+    public void completeUpload(String userId, UploadCompleteRequestDTO dto) throws BadRequestException {
+        requireOwnedKey(userId, dto.s3Key());
+
+        long distinct = dto.parts().stream().mapToInt(CompletedPartDTO::partNumber).distinct().count();
+        if (distinct != dto.parts().size()) {
+            throw new BadRequestException("Некорректный запрос");
+        }
+
+        s3Service.completeMultipartUpload(dto.s3Key(), dto.uploadId(), dto.parts());
+        log.info("Completed multipart upload for user {}: key {}", userId, dto.s3Key());
+    }
+
+    @Override
+    public void abortUpload(String userId, UploadAbortRequestDTO dto) {
+        requireOwnedKey(userId, dto.s3Key());
+        s3Service.abortMultipartUpload(dto.s3Key(), dto.uploadId());
+        log.info("Aborted multipart upload for user {}: key {}", userId, dto.s3Key());
     }
 
     @Override
@@ -105,13 +138,14 @@ public class MediaService implements IMediaService {
 
     @Override
     @Transactional
-    public void deleteVideo(String s3Key){
-        try{
-            mediaRepo.deleteByS3Key(s3Key);
-        }catch (Exception e){
-            log.error("Error deleting video", e);
-            throw new RuntimeException("Внутренняя ошибка сервера", e);
-        }
+    public void deleteVideo(String userId, String s3Key) {
+        requireOwnedKey(userId, s3Key);
+        mediaRepo.findByS3Key(s3Key)
+                .filter(media -> media.getUser() != null && !userId.equals(media.getUser().getId()))
+                .ifPresent(media -> {
+                    throw new ForbiddenException("Доступ запрещён");
+                });
+        mediaRepo.deleteByS3Key(s3Key);
     }
 
     @Override
@@ -137,16 +171,10 @@ public class MediaService implements IMediaService {
     }
 
 
-    private PresignedUrlResponseDTO formPresignedUrl(String userId, String folder, String fileExtension, String type){
-
-        String s3Key = String.format("%s/%s/%s.%s", userId, folder, UUID.randomUUID(), fileExtension);
-
-        String url = s3Service.generatePresignedPutUrl(s3Key);
-
-        log.info("Generated Presigned URL for user {}. Key: {}, Content-Type (excluded from signature): {}",
-                userId, s3Key, type);
-
-        return new PresignedUrlResponseDTO(url, s3Key);
+    private void requireOwnedKey(String userId, String s3Key) {
+        if (!s3Key.startsWith(userId + "/")) {
+            throw new ForbiddenException("Доступ запрещён");
+        }
     }
 
 }
