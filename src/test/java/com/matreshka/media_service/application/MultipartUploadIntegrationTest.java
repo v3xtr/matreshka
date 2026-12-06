@@ -7,6 +7,7 @@ import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadPartUrlDTO;
 import com.matreshka.media_service.internal.adapter.Bucket;
+import com.matreshka.media_service.internal.configs.S3Properties;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -56,10 +57,8 @@ class MultipartUploadIntegrationTest {
         s3Client = bucket.s3Client();
         s3Client.createBucket(b -> b.bucket(BUCKET));
 
-        S3Service s3Service = new S3Service(bucket.s3Presigner(), s3Client);
-        ReflectionTestUtils.setField(s3Service, "bucketName", BUCKET);
-        ReflectionTestUtils.setField(s3Service, "publicBaseUrl", endpoint + "/" + BUCKET);
-        ReflectionTestUtils.setField(s3Service, "urlTtl", Duration.ofMinutes(15));
+        S3Service s3Service = new S3Service(bucket.s3Presigner(), s3Client,
+                new S3Properties(new S3Properties.Bucket(BUCKET), endpoint + "/" + BUCKET, Duration.ofMinutes(15)));
 
         mediaService = new MediaService(s3Service, null, null, null);
         ReflectionTestUtils.setField(mediaService, "partSize", PART_SIZE);

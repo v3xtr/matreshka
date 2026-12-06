@@ -117,12 +117,12 @@ aws:
     bucket:
       name: ${AWS_S3_BUCKET_NAME}
     public-url: ${AWS_S3_PUBLIC_URL:${aws.s3.endpoint}/${aws.s3.bucket.name}}
+    presign-url-ttl: ${MEDIA_UPLOAD_URL_TTL:PT1H}
 
 media:
   upload:
     part-size: ${MEDIA_UPLOAD_PART_SIZE:10485760}
     max-size: ${MEDIA_UPLOAD_MAX_SIZE:5368709120}
-    url-ttl: ${MEDIA_UPLOAD_URL_TTL:PT1H}
 
 jwt:
   access:

@@ -1,14 +1,13 @@
 package com.matreshka.media_service.application;
 
 import com.matreshka.media_service.delivery.http.dto.CompletedPartDTO;
+import com.matreshka.media_service.internal.configs.S3Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
@@ -36,14 +35,12 @@ class S3ServiceTest {
     @Mock
     private S3Client s3Client;
 
-    @InjectMocks
     private S3Service s3Service;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(s3Service, "bucketName", "bucket");
-        ReflectionTestUtils.setField(s3Service, "publicBaseUrl", "https://s3/bucket/");
-        ReflectionTestUtils.setField(s3Service, "urlTtl", Duration.ofHours(1));
+        s3Service = new S3Service(s3Presigner, s3Client,
+                new S3Properties(new S3Properties.Bucket("bucket"), "https://s3/bucket/", Duration.ofHours(1)));
     }
 
     @Test

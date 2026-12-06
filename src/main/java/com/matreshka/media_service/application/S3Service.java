@@ -2,9 +2,8 @@ package com.matreshka.media_service.application;
 
 import com.matreshka.media_service.application.port.IS3Service;
 import com.matreshka.media_service.delivery.http.dto.CompletedPartDTO;
+import com.matreshka.media_service.internal.configs.S3Properties;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
@@ -17,31 +16,21 @@ import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.UploadPartPresignRequest;
 
-import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class S3Service implements IS3Service {
 
     private final S3Presigner s3Presigner;
     private final S3Client s3Client;
-
-    @Value("${aws.s3.bucket.name}")
-    private String bucketName;
-
-    @Value("${aws.s3.public-url}")
-    private String publicBaseUrl;
-
-    @Value("${media.upload.url-ttl}")
-    private Duration urlTtl;
+    private final S3Properties s3Properties;
 
     @Override
     public String createMultipartUpload(String key, String contentType) {
         return s3Client.createMultipartUpload(CreateMultipartUploadRequest.builder()
-                        .bucket(bucketName)
+                        .bucket(s3Properties.bucket().name())
                         .key(key)
                         .contentType(contentType)
                         .build())
@@ -51,14 +40,14 @@ public class S3Service implements IS3Service {
     @Override
     public String presignUploadPart(String key, String uploadId, int partNumber) {
         UploadPartRequest uploadPartRequest = UploadPartRequest.builder()
-                .bucket(bucketName)
+                .bucket(s3Properties.bucket().name())
                 .key(key)
                 .uploadId(uploadId)
                 .partNumber(partNumber)
                 .build();
 
         return s3Presigner.presignUploadPart(UploadPartPresignRequest.builder()
-                        .signatureDuration(urlTtl)
+                        .signatureDuration(s3Properties.presignUrlTtl())
                         .uploadPartRequest(uploadPartRequest)
                         .build())
                 .url()
@@ -76,7 +65,7 @@ public class S3Service implements IS3Service {
                 .toList();
 
         s3Client.completeMultipartUpload(CompleteMultipartUploadRequest.builder()
-                .bucket(bucketName)
+                .bucket(s3Properties.bucket().name())
                 .key(key)
                 .uploadId(uploadId)
                 .multipartUpload(CompletedMultipartUpload.builder().parts(completedParts).build())
@@ -86,7 +75,7 @@ public class S3Service implements IS3Service {
     @Override
     public void abortMultipartUpload(String key, String uploadId) {
         s3Client.abortMultipartUpload(AbortMultipartUploadRequest.builder()
-                .bucket(bucketName)
+                .bucket(s3Properties.bucket().name())
                 .key(key)
                 .uploadId(uploadId)
                 .build());
@@ -95,7 +84,7 @@ public class S3Service implements IS3Service {
     @Override
     public void deleteObject(String key) {
         DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
-                .bucket(bucketName)
+                .bucket(s3Properties.bucket().name())
                 .key(key)
                 .build();
 
@@ -104,6 +93,6 @@ public class S3Service implements IS3Service {
 
     @Override
     public String publicUrl(String key) {
-        return publicBaseUrl.replaceAll("/+$", "") + "/" + key;
+        return s3Properties.publicUrl().replaceAll("/+$", "") + "/" + key;
     }
 }
