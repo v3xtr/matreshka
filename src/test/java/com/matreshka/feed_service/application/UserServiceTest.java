@@ -11,6 +11,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +33,16 @@ class UserServiceTest {
         userService.processUser(event);
 
         verify(userRepo).save(user);
+    }
+
+    @Test
+    void processUserSkipsUserThatAlreadyExists() {
+        when(userRepo.existsById("u1")).thenReturn(true);
+
+        userService.processUser(new UserRegisteredEvent("u1", "name", "avatar"));
+
+        verify(userRepo, never()).save(any());
+        verifyNoInteractions(userMapper);
     }
 
     @Test
