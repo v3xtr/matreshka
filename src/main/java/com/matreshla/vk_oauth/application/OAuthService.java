@@ -7,6 +7,7 @@ import com.matreshla.vk_oauth.delivery.http.dto.CombinedUserResponseDTO;
 import com.matreshla.vk_oauth.delivery.http.dto.UserResponseDTO;
 import com.matreshla.vk_oauth.internal.components.IdGenerator;
 import com.matreshla.vk_oauth.internal.components.JWTBuilder;
+import com.matreshla.vk_oauth.internal.components.OutboxTraceContext;
 import com.matreshla.vk_oauth.internal.components.PkceGenerator;
 import com.matreshla.vk_oauth.internal.configs.ApplicationVkProperties;
 import com.matreshla.vk_oauth.internal.infrastructure.mapper.IUserMapper;
@@ -58,14 +59,15 @@ public class OAuthService implements IOAuthService {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
+    private final OutboxTraceContext outboxTraceContext;
 
     @Override
-    public String formUrl() {
+    public AuthorizationUrl formUrl() {
         String state = UUID.randomUUID().toString();
         PkceGenerator.PkcePair pkce = pkceGenerator.generate();
         tokenCacheRepo.save(VERIFIER_CACHE_PREFIX + state, pkce.verifier(), VERIFIER_TTL);
 
-        return AUTHORIZE_URL
+        String url = AUTHORIZE_URL
                 + "?client_id=" + applicationProperties.getClientId()
                 + "&redirect_uri=" + encode(applicationProperties.getRedirectUri())
                 + "&response_type=code"
@@ -73,6 +75,8 @@ public class OAuthService implements IOAuthService {
                 + "&state=" + state
                 + "&code_challenge=" + pkce.challenge()
                 + "&code_challenge_method=S256";
+
+        return new AuthorizationUrl(url, state);
     }
 
     @Override
@@ -152,6 +156,7 @@ public class OAuthService implements IOAuthService {
                 .topic("user.created")
                 .payload(payload)
                 .isProcessed(false)
+                .traceParent(outboxTraceContext.currentTraceParent())
                 .build();
 
         outboxEventRepository.save(outboxEvent);

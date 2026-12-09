@@ -78,18 +78,21 @@ class OAuthServiceTest {
         properties.setClientId("client");
         properties.setRedirectUri("https://app/callback");
         service = new OAuthService(userRepo, properties, new IUserMapperImpl(), idGenerator, jwtBuilder,
-                tokenCacheRepo, pkceGenerator, outboxEventRepository, objectMapper, builder.build());
+                tokenCacheRepo, pkceGenerator, outboxEventRepository, objectMapper, builder.build(),
+                new com.matreshla.vk_oauth.internal.components.OutboxTraceContext(io.micrometer.tracing.Tracer.NOOP, io.micrometer.tracing.propagation.Propagator.NOOP));
     }
 
     @Test
     void formUrlStoresVerifierUnderStateAndBuildsPkceUrl() {
         when(pkceGenerator.generate()).thenReturn(new PkceGenerator.PkcePair("verifier", "challenge"));
 
-        String url = service.formUrl();
+        var authorization = service.formUrl();
+        String url = authorization.url();
 
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
         verify(tokenCacheRepo).save(key.capture(), eq("verifier"), eq(Duration.ofMinutes(5)));
         String state = key.getValue().substring("vk:pkce:".length());
+        assertThat(authorization.state()).isEqualTo(state);
         assertThat(url).startsWith("https://id.vk.ru/authorize?client_id=client")
                 .contains("redirect_uri=https%3A%2F%2Fapp%2Fcallback")
                 .contains("scope=email+phone")

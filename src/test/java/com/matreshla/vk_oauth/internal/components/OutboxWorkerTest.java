@@ -37,7 +37,7 @@ class OutboxWorkerTest {
 
     @BeforeEach
     void setUp() {
-        worker = new OutboxWorker(outboxEventRepository, brokerProducer, objectMapper);
+        worker = new OutboxWorker(outboxEventRepository, brokerProducer, objectMapper, new OutboxTraceContext(io.micrometer.tracing.Tracer.NOOP, io.micrometer.tracing.propagation.Propagator.NOOP));
     }
 
     @Test
