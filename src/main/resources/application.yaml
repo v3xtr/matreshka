@@ -43,7 +43,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
   cloud:
     function:
-      definition: consumeUser;consumeUserCreated;consumeMediaDelete
+      definition: consumeUser;consumeUserCreated;consumeMediaDelete;mediaProcessed;mediaProcessingFailed
     stream:
       default-binder: kafka
       bindings:
@@ -71,11 +71,27 @@ spring:
         chatMediaBinding-out-0:
           destination: chat-media-topic
 
+        mediaProcessed-in-0:
+          destination: media-processor-result
+          group: media-service-media-result-group
+        mediaProcessingFailed-in-0:
+          destination: media-processor-error
+          group: media-service-media-error-group
+        mediaNotification-out-0:
+          destination: auth-notifications-topic
+
       kafka:
         binder:
           brokers: ${SPRING_CLOUD_STREAM_KAFKA_STREAMS_BINDER_BROKERS:localhost:9092}
           auto-create-topics: true
           enable-observation: true
+        bindings:
+          mediaProcessed-in-0:
+            consumer:
+              start-offset: latest
+          mediaProcessingFailed-in-0:
+            consumer:
+              start-offset: latest
 
   jackson:
     deserialization:
@@ -123,6 +139,9 @@ media:
   upload:
     part-size: ${MEDIA_UPLOAD_PART_SIZE:10485760}
     max-size: ${MEDIA_UPLOAD_MAX_SIZE:5368709120}
+  processing:
+    timeout: ${MEDIA_PROCESSING_TIMEOUT:PT2H}
+    sweep-interval: ${MEDIA_PROCESSING_SWEEP_INTERVAL:PT5M}
 
 jwt:
   access:

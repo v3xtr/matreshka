@@ -2,7 +2,10 @@ package com.matreshka.media_service.delivery.broker;
 
 import com.matreshka.media_service.application.port.IMediaService;
 import com.matreshka.media_service.application.port.IUserService;
+import com.matreshka.media_service.application.port.IVideoProcessingSaga;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
+import com.matreshka.media_service.delivery.broker.dto.VideoProcessedEvent;
+import com.matreshka.media_service.delivery.broker.dto.VideoProcessingFailedEvent;
 import com.matreshka.media_service.delivery.broker.dto.UserRegisteredEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +21,7 @@ public class BrokerConsumer {
 
     private final IUserService userService;
     private final IMediaService mediaService;
+    private final IVideoProcessingSaga videoProcessingSaga;
 
     @Bean
     public Consumer<UserRegisteredEvent> consumeUser() {
@@ -40,6 +44,22 @@ public class BrokerConsumer {
         return event -> {
             log.info("[Kafka Consumer] Received media delete event: {}", event);
             mediaService.deleteVideo(event);
+        };
+    }
+
+    @Bean
+    public Consumer<VideoProcessedEvent> mediaProcessed() {
+        return event -> {
+            log.info("[Kafka Consumer] Received video processing result for media {}", event.mediaId());
+            videoProcessingSaga.onProcessed(event.mediaId());
+        };
+    }
+
+    @Bean
+    public Consumer<VideoProcessingFailedEvent> mediaProcessingFailed() {
+        return event -> {
+            log.warn("[Kafka Consumer] Received video processing failure for media {}", event.videoId());
+            videoProcessingSaga.onFailed(event.videoId(), event.errorMessage());
         };
     }
 }
