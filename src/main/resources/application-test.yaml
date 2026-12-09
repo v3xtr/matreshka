@@ -64,10 +64,7 @@ spring:
   cloud:
     stream:
       bindings:
-        inputMappingFunc-in-0:
-          destination: auth-events-topic
-          group: auth-service-stream-group
-        outputMappingFunc-out-0:
+        userCreated-out-0:
           destination: user.created
       kafka:
         binder:

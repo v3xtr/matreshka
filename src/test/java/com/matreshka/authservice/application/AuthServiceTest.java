@@ -11,7 +11,6 @@ import com.matreshka.authservice.delivery.http.dto.RegisterUserResponse;
 import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
-import com.matreshka.authservice.internal.configs.PasswordConfig;
 import com.matreshka.authservice.internal.exceptions.InvalidCredentialsException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
@@ -19,7 +18,6 @@ import com.matreshka.authservice.internal.infrastructure.mapper.UserMapper;
 import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.authservice.internal.repo.UserRepository;
 import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -37,6 +35,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -53,9 +53,6 @@ class AuthServiceTest {
 
     @Mock
     private UserMapper userMapper;
-
-    @Mock
-    private PasswordConfig passwordConfig;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -77,11 +74,6 @@ class AuthServiceTest {
 
     @InjectMocks
     private AuthService authService;
-
-    @BeforeEach
-    void setUp() {
-        when(passwordConfig.passwordEncoder()).thenReturn(passwordEncoder);
-    }
 
     @Test
     void registerNormalizesContactsPersistsUserAndPublishesEvents() {
@@ -148,6 +140,8 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login(new LoginUserRequest("User@Mail.ru", "password1")))
                 .isInstanceOf(InvalidCredentialsException.class);
+        verify(passwordEncoder).matches(eq("password1"), anyString());
+        verify(jwtBuilder, never()).generateTokens(any());
     }
 
     @Test

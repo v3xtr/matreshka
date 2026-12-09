@@ -8,8 +8,8 @@ import java.util.Arrays;
 
 public enum OutboxTopic {
 
-    USER_CREATED("user.created", "outputMappingFunc-out-0", UserRegisteredEvent.class),
-    AUTH_NOTIFICATION("auth-notifications-topic", "outputNotificationFunc-out-0", NotificationEvent.class);
+    USER_CREATED("user.created", "userCreated-out-0", UserRegisteredEvent.class),
+    AUTH_NOTIFICATION("auth-notifications-topic", "authNotification-out-0", NotificationEvent.class);
 
     private final String topic;
     private final String binding;
