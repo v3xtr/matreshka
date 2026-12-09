@@ -9,8 +9,10 @@ import com.matreshka.chat_service.internal.repo.IMessageRepo;
 import com.matreshka.chat_service.internal.repo.IUserRepo;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService implements IUserService {
@@ -22,6 +24,10 @@ public class UserService implements IUserService {
     @Override
     @Transactional
     public void processUser(UserRegisteredEvent userEvent){
+        if (userRepo.existsById(userEvent.id())) {
+            log.info("User {} already exists, skipping user.created event", userEvent.id());
+            return;
+        }
 
         UserEntity userEntity = userMapper.toEntity(userEvent);
 

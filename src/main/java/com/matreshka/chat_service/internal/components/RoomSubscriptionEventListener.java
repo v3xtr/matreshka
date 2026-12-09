@@ -1,5 +1,6 @@
 package com.matreshka.chat_service.internal.components;
 
+import com.matreshka.chat_service.internal.domain.RoomIds;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -29,7 +30,7 @@ public class RoomSubscriptionEventListener {
             return;
         }
 
-        String roomId = extractRoomId(destination);
+        String roomId = RoomIds.fromTopic(destination);
         if (roomId != null) {
             subscriptionRegistry.subscribe(sessionId, roomId, principal.getName());
         }
@@ -55,13 +56,5 @@ public class RoomSubscriptionEventListener {
         if (userId != null) {
             subscriptionRegistry.unsubscribeAllByUser(userId);
         }
-    }
-
-    private String extractRoomId(String destination) {
-        String prefix = "/topic/room/";
-        if (destination.startsWith(prefix)) {
-            return destination.substring(prefix.length());
-        }
-        return null;
     }
 }
