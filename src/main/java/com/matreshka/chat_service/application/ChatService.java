@@ -31,9 +31,13 @@ public class ChatService implements IChatService {
     private final IRoomMapper roomMapper;
 
     @Override
-    public String getOrCreateRoom(CreateRoomRequestDTO request) {
+    public String getOrCreateRoom(CreateRoomRequestDTO request, String userId) {
         if (request.userA().equals(request.userB())) {
             throw new ConflictException("Нельзя создать комнату с самим собой");
+        }
+
+        if (!request.userA().equals(userId) && !request.userB().equals(userId)) {
+            throw new ForbiddenException("Нельзя создать комнату для других пользователей");
         }
 
         String roomId = Stream.of(request.userA(), request.userB())
@@ -108,7 +112,9 @@ public class ChatService implements IChatService {
     }
 
     @Override
-    public List<MessageResponseDTO> searchMessages(String roomId, String query) {
+    public List<MessageResponseDTO> searchMessages(String roomId, String query, String userId) {
+        requireParticipant(findRoom(normalizeRoomId(roomId)), userId);
+
         return messageRepository.findByRoomIdAndMessageContainingIgnoreCase(roomId, query)
                 .stream()
                 .map(chatMapper::toResponse)
@@ -151,6 +157,7 @@ public class ChatService implements IChatService {
     @Override
     public void markMessagesAsRead(String roomId, String userId) {
         String normalizedRoomId = normalizeRoomId(roomId);
+        requireParticipant(findRoom(normalizedRoomId), userId);
 
         List<MessageDocument> unreadMessages = messageRepository
                 .findByRoomIdAndSenderIdNotAndIsReadFalse(normalizedRoomId, userId);
@@ -158,5 +165,12 @@ public class ChatService implements IChatService {
         unreadMessages.forEach(msg -> msg.setIsRead(true));
 
         messageRepository.saveAll(unreadMessages);
+    }
+
+    @Override
+    public boolean isParticipant(String roomId, String userId) {
+        return userId != null && roomRepository.findById(normalizeRoomId(roomId))
+                .map(room -> room.getParticipants().contains(userId))
+                .orElse(false);
     }
 }

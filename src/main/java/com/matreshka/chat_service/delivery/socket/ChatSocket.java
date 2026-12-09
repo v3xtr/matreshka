@@ -60,8 +60,8 @@ public class ChatSocket {
     public void enterRoom(@DestinationVariable String roomId, SimpMessageHeaderAccessor headerAccessor) {
         String userId = extractUserId(headerAccessor);
 
-        subscriptionRegistry.subscribe(userId + ":" + roomId, roomId, userId);
         chatService.markMessagesAsRead(roomId, userId);
+        subscriptionRegistry.subscribe(userId + ":" + roomId, roomId, userId);
         messagingTemplate.convertAndSendToUser(userId, "/queue/room-entered", roomId);
     }
 

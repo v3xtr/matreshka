@@ -63,10 +63,12 @@ class ChatControllerTest {
 
     @Test
     void createRoomReturns201WithRoomId() throws Exception {
+        authenticateAs("a");
         CreateRoomRequestDTO request = new CreateRoomRequestDTO("a", "b", "11111111-1111-1111-1111-111111111111");
-        when(chatService.getOrCreateRoom(request)).thenReturn("a:b");
+        when(chatService.getOrCreateRoom(request, "a")).thenReturn("a:b");
 
         mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .cookie(authCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userA\":\"a\",\"userB\":\"b\",\"productId\":\"11111111-1111-1111-1111-111111111111\"}"))
                 .andExpect(status().isCreated())
@@ -75,7 +77,9 @@ class ChatControllerTest {
 
     @Test
     void malformedJsonReturns400ErrorBody() throws Exception {
+        authenticateAs("a");
         mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .cookie(authCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userA\":"))
                 .andExpect(status().isBadRequest())
@@ -86,9 +90,11 @@ class ChatControllerTest {
 
     @Test
     void createRoomConflictReturns409ErrorBody() throws Exception {
-        when(chatService.getOrCreateRoom(any())).thenThrow(new ConflictException("self"));
+        authenticateAs("a");
+        when(chatService.getOrCreateRoom(any(), any())).thenThrow(new ConflictException("self"));
 
         mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .cookie(authCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userA\":\"a\",\"userB\":\"a\",\"productId\":\"x\"}"))
                 .andExpect(status().isConflict())
@@ -132,13 +138,26 @@ class ChatControllerTest {
 
     @Test
     void searchMessagesReturnsMatches() throws Exception {
-        when(chatService.searchMessages("a:b", "hi"))
+        authenticateAs("a");
+        when(chatService.searchMessages("a:b", "hi", "a"))
                 .thenReturn(List.of(new MessageResponseDTO("m1", "a", "a:b", "hi there", false, LocalDateTime.of(2026, 1, 1, 12, 0))));
 
-        mockMvc.perform(get("/api/chat/search-messages/a:b").param("query", "hi"))
+        mockMvc.perform(get("/api/chat/search-messages/a:b").param("query", "hi").cookie(authCookie()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("m1"))
                 .andExpect(jsonPath("$[0].message").value("hi there"));
+    }
+
+    @Test
+    void anonymousChatRequestsAreRejected() throws Exception {
+        mockMvc.perform(get("/api/chat/search-messages/a:b").param("query", "hi"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userA\":\"a\",\"userB\":\"b\",\"productId\":\"x\"}"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(chatService);
     }
 
     @Test
