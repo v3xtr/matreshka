@@ -9,7 +9,6 @@ import com.matreshka.authservice.delivery.http.dto.*;
 import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
-import com.matreshka.authservice.internal.configs.PasswordConfig;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import com.matreshka.authservice.internal.exceptions.InvalidCredentialsException;
@@ -21,6 +20,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -31,9 +31,13 @@ import java.util.Map;
 @Slf4j
 public class AuthService implements AuthUseCase {
 
+    // BCrypt hash of a random value. Unknown logins are checked against it so that they take as long as
+    // a wrong password and response time does not reveal whether an account exists.
+    private static final String DUMMY_PASSWORD_HASH = "$2a$10$uBaJ55AB7R5QROp.H8Dov.2T3Xyf7KoY/ftztegMoUc1iUz9uSuU.";
+
     private final UserRepository userRepository;
     private final UserMapper userMapper;
-    private final PasswordConfig passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
     private final JwtBuilder jwtService;
     private final IdGenerator idGenerator;
     private final AuthCacheRepository authCacheRepository;
@@ -56,7 +60,7 @@ public class AuthService implements AuthUseCase {
         userEntity.setEmail(email);
         userEntity.setPhone(phone);
 
-        String encodedPassword = passwordEncoder.passwordEncoder().encode(registerUserRequestDTO.password());
+        String encodedPassword = passwordEncoder.encode(registerUserRequestDTO.password());
 
         UserEntity savedUser = saveToDB(userEntity, encodedPassword);
 
@@ -93,11 +97,11 @@ public class AuthService implements AuthUseCase {
         VerificationType loginType = VerificationType.ofLogin(inputLogin);
         log.info("[AUTH-SERVICE] Login attempt, type: {}", loginType);
 
-        UserEntity userEntity = targetLocator.find(loginType.normalize(inputLogin), loginType).orElseThrow(
-                () -> new InvalidCredentialsException("Неверные данные")
-        );
+        UserEntity userEntity = targetLocator.find(loginType.normalize(inputLogin), loginType).orElse(null);
+        String passwordHash = userEntity != null ? new String(userEntity.getPassword()) : DUMMY_PASSWORD_HASH;
+        boolean passwordMatches = passwordEncoder.matches(loginUserRequestDTO.password(), passwordHash);
 
-        if (!passwordEncoder.passwordEncoder().matches(loginUserRequestDTO.password(), new String(userEntity.getPassword()))) {
+        if (userEntity == null || !passwordMatches) {
             throw new InvalidCredentialsException("Неверные данные");
         }
 
