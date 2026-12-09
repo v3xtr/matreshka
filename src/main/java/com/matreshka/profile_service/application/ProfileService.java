@@ -38,6 +38,10 @@ public class ProfileService implements IProfileService {
 
     @Override
     public void processUser(UserRegisteredEvent userRegisteredEvent) {
+        if (userRepository.existsById(userRegisteredEvent.id())) {
+            log.info("User {} already exists, skipping user.created event", userRegisteredEvent.id());
+            return;
+        }
         UserEntity entity = userMapper.toEntity(userRegisteredEvent);
         userRepository.save(entity);
     }
@@ -105,17 +109,6 @@ public class ProfileService implements IProfileService {
                 .toList();
 
         return userMapper.toResponseDTO(user, reviewDTOs, editable);
-    }
-
-    @Override
-    @Transactional
-    public void updateUserAvatar(String avatarUrl, String userId) {
-        UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
-
-        userEntity.setAvatarUrl(avatarUrl);
-
-        log.info("User avatar updated successfully");
     }
 
     @Override

@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
@@ -69,6 +70,16 @@ class ProfileServiceTest {
         profileService.processUser(event);
 
         verify(userRepository).save(entity);
+    }
+
+    @Test
+    void processUserSkipsUserThatAlreadyExists() {
+        when(userRepository.existsById("u1")).thenReturn(true);
+
+        profileService.processUser(new UserRegisteredEvent("u1", "Ivan", "i@x.ru", "+7", "a.png", "Moscow"));
+
+        verify(userRepository, never()).save(any());
+        verifyNoInteractions(userMapper);
     }
 
     @Test
@@ -176,16 +187,6 @@ class ProfileServiceTest {
         when(userRepository.findWithEmployeesById("u1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.getProfile("u1", null)).isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void updateUserAvatarSetsUrl() {
-        UserEntity user = UserEntity.builder().id("u1").build();
-        when(userRepository.findById("u1")).thenReturn(Optional.of(user));
-
-        profileService.updateUserAvatar("new.png", "u1");
-
-        assertThat(user.getAvatarUrl()).isEqualTo("new.png");
     }
 
     @Test
