@@ -27,13 +27,18 @@ public class VideoController {
     private final IBrokerProducer brokerProducer;
 
     @PostMapping("/add-view")
-    public ResponseEntity<Void> addView(@Valid @RequestBody VideoRequestDTO videoRequestDTO){
-        videoService.addView(videoRequestDTO);
+    public ResponseEntity<Void> addView(
+            @Valid @RequestBody VideoRequestDTO videoRequestDTO,
+            @AuthenticationPrincipal String userId
+    ){
+        // The viewer is always the authenticated user; a userId in the body is ignored.
+        videoService.addView(new VideoRequestDTO(userId, videoRequestDTO.videoId()));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/user-views")
-    public ResponseEntity<UserResponseDTO> getUserViews(@RequestParam String userId){
+    public ResponseEntity<UserResponseDTO> getUserViews(@AuthenticationPrincipal String userId){
+        // View history is private: only the caller's own history is returned.
         return ResponseEntity.ok(videoService.getUserViews(userId));
     }
 

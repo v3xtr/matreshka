@@ -46,6 +46,8 @@ public class SecurityConfig {
                                 "/actuator/metrics"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/feed/like", "/api/feed/unlike").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/feed/video/add-view").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/feed/video/user-views").authenticated()
                         .requestMatchers("/api/feed/**").permitAll()
                         .anyRequest().authenticated()
                 ).build();
