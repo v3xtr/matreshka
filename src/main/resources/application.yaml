@@ -68,9 +68,6 @@ spring:
         deleteMediaBinding-out-0:
           destination: media.deleted
 
-        chatMediaBinding-out-0:
-          destination: chat-media-topic
-
         mediaProcessed-in-0:
           destination: media-processor-result
           group: media-service-media-result-group

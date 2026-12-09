@@ -26,9 +26,11 @@ public interface IMediaRepo extends JpaRepository<MediaEntity, UUID> {
     void deleteByS3Key(String s3Key);
 
     @Modifying
-    @Query("UPDATE MediaEntity m SET m.status = com.matreshka.media_service.internal.domain.MediaStatus.READY, m.processedAt = :now " +
-            "WHERE m.id = :id AND m.status = com.matreshka.media_service.internal.domain.MediaStatus.PROCESSING")
-    int markReadyIfProcessing(@Param("id") UUID id, @Param("now") LocalDateTime now);
+    @Query("UPDATE MediaEntity m SET m.status = com.matreshka.media_service.internal.domain.MediaStatus.READY, " +
+            "m.s3Key = :s3Key, m.cdnUrl = :cdnUrl, m.fileExtension = 'mp4', m.mimeType = 'video/mp4', m.processedAt = :now " +
+            "WHERE m.id = :id AND m.status <> com.matreshka.media_service.internal.domain.MediaStatus.READY")
+    int completeProcessing(@Param("id") UUID id, @Param("s3Key") String s3Key, @Param("cdnUrl") String cdnUrl,
+                           @Param("now") LocalDateTime now);
 
     @Modifying
     @Query("UPDATE MediaEntity m SET m.status = com.matreshka.media_service.internal.domain.MediaStatus.FAILED, m.processedAt = :now " +

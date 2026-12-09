@@ -18,6 +18,10 @@ public class UserService implements IUserService {
     @Transactional
     public void processUser(String id) {
         log.info("processing user registered event, {}", id);
+        if (userRepo.existsById(id)) {
+            log.info("User {} already exists, skipping", id);
+            return;
+        }
         UserEntity entity = new UserEntity();
         entity.setId(id);
         userRepo.save(entity);
