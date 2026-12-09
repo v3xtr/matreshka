@@ -13,6 +13,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Slf4j
 public class OAuthControllerAdvice {
 
+    @ExceptionHandler(OAuthStateMismatchException.class)
+    public ResponseEntity<String> handleStateMismatch(OAuthStateMismatchException e){
+        log.warn("Rejected VK callback: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Требуется авторизация");
+    }
+
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<String> handleMissingParameter(MissingServletRequestParameterException e){
         log.warn("Missing request parameter: {}", e.getParameterName());

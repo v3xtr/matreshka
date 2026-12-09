@@ -23,6 +23,9 @@ public class OutboxEventEntity {
 
     private String topic;
 
+    @Column(name = "trace_parent", length = 128)
+    private String traceParent;
+
     @Builder.Default
     private boolean isProcessed = false;
 }

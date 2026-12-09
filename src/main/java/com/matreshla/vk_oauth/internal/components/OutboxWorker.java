@@ -21,6 +21,7 @@ public class OutboxWorker {
     private final OutboxEventRepository outboxEventRepository;
     private final IBrokerProducer brokerProducer;
     private final ObjectMapper objectMapper;
+    private final OutboxTraceContext outboxTraceContext;
 
     @Scheduled(fixedRate = 3000)
     @Transactional
@@ -37,7 +38,8 @@ public class OutboxWorker {
 
                 log.info("Sending event {}", entity.getId());
 
-                brokerProducer.produce(eventDto);
+                outboxTraceContext.runInTrace(entity.getTraceParent(), "outbox publish " + entity.getTopic(),
+                        () -> brokerProducer.produce(eventDto));
 
                 entity.setProcessed(true);
                 outboxEventRepository.save(entity);
