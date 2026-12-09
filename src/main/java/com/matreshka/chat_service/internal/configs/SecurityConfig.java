@@ -58,7 +58,6 @@ public class SecurityConfig {
                                 "/actuator/prometheus",
                                 "/actuator/metrics"
                         ).permitAll()
-                        .requestMatchers("/api/chat/**").permitAll()
                         .requestMatchers("/chat-websocket/**").permitAll()
                         .anyRequest().authenticated()
                 ).build();

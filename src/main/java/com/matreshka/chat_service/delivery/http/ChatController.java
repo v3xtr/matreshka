@@ -21,8 +21,11 @@ public class ChatController {
     private final IChatService chatService;
 
     @PostMapping("/get-or-create-room")
-    public ResponseEntity<String> createRoom(@Valid @RequestBody CreateRoomRequestDTO createRoomRequestDTO){
-        String response = chatService.getOrCreateRoom(createRoomRequestDTO);
+    public ResponseEntity<String> createRoom(
+            @Valid @RequestBody CreateRoomRequestDTO createRoomRequestDTO,
+            @AuthenticationPrincipal String userId
+    ){
+        String response = chatService.getOrCreateRoom(createRoomRequestDTO, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -46,9 +49,10 @@ public class ChatController {
     @GetMapping("/search-messages/{roomId}")
     public ResponseEntity<List<MessageResponseDTO>> searchMessages(
             @PathVariable String roomId,
-            @RequestParam String query
+            @RequestParam String query,
+            @AuthenticationPrincipal String userId
     ){
-        List<MessageResponseDTO> messages = chatService.searchMessages(roomId, query);
+        List<MessageResponseDTO> messages = chatService.searchMessages(roomId, query, userId);
         return ResponseEntity.status(HttpStatus.OK).body(messages);
     }
 

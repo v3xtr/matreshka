@@ -57,7 +57,7 @@ class ChatServiceTest {
 
     @Test
     void getOrCreateRoomRejectsRoomWithSelf() {
-        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "a", UUID.randomUUID().toString())))
+        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "a", UUID.randomUUID().toString()), "a"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(roomRepository);
     }
@@ -66,7 +66,7 @@ class ChatServiceTest {
     void getOrCreateRoomReturnsExistingRoomWithSortedId() {
         when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
 
-        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", UUID.randomUUID().toString()))).isEqualTo("a:b");
+        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", UUID.randomUUID().toString()), "a")).isEqualTo("a:b");
         verify(roomRepository, never()).save(any());
     }
 
@@ -76,7 +76,7 @@ class ChatServiceTest {
         when(roomRepository.findById("a:b")).thenReturn(Optional.empty());
         when(roomRepository.save(any(RoomDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", productId.toString()))).isEqualTo("a:b");
+        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", productId.toString()), "b")).isEqualTo("a:b");
 
         ArgumentCaptor<RoomDocument> captor = ArgumentCaptor.forClass(RoomDocument.class);
         verify(roomRepository).save(captor.capture());
@@ -196,16 +196,18 @@ class ChatServiceTest {
 
     @Test
     void searchMessagesMapsResults() {
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
         MessageDocument document = new MessageDocument();
         MessageResponseDTO dto = new MessageResponseDTO("m1", "a", "a:b", "hi", false, LocalDateTime.now());
         when(messageRepository.findByRoomIdAndMessageContainingIgnoreCase("a:b", "h")).thenReturn(List.of(document));
         when(chatMapper.toResponse(document)).thenReturn(dto);
 
-        assertThat(chatService.searchMessages("a:b", "h")).containsExactly(dto);
+        assertThat(chatService.searchMessages("a:b", "h", "a")).containsExactly(dto);
     }
 
     @Test
     void markMessagesAsReadUpdatesUnreadMessagesInNormalizedRoom() {
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
         MessageDocument first = new MessageDocument();
         MessageDocument second = new MessageDocument();
         List<MessageDocument> unread = List.of(first, second);
@@ -215,5 +217,37 @@ class ChatServiceTest {
 
         assertThat(unread).allMatch(MessageDocument::getIsRead);
         verify(messageRepository).saveAll(unread);
+    }
+
+    @Test
+    void getOrCreateRoomForbidsCreatingRoomForOtherUsers() {
+        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "b", UUID.randomUUID().toString()), "c"))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(roomRepository);
+    }
+
+    @Test
+    void searchMessagesForbidsNonParticipant() {
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
+
+        assertThatThrownBy(() -> chatService.searchMessages("a:b", "h", "c")).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(messageRepository);
+    }
+
+    @Test
+    void markMessagesAsReadForbidsNonParticipant() {
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
+
+        assertThatThrownBy(() -> chatService.markMessagesAsRead("b:a", "c")).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(messageRepository);
+    }
+
+    @Test
+    void isParticipantChecksNormalizedRoom() {
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
+
+        assertThat(chatService.isParticipant("b:a", "a")).isTrue();
+        assertThat(chatService.isParticipant("b:a", "c")).isFalse();
+        assertThat(chatService.isParticipant("b:a", null)).isFalse();
     }
 }
