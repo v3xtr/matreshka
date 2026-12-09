@@ -13,7 +13,7 @@ public class BrokerProducer implements IBrokerProducer {
     private final StreamBridge streamBridge;
 
     public void produce(UserRegisteredEvent userRegisteredEvent){
-        boolean sent = streamBridge.send("outputMappingFunc-out-0", userRegisteredEvent);
+        boolean sent = streamBridge.send("userCreated-out-0", userRegisteredEvent);
 
         if (!sent){
             throw new RuntimeException("Failed to send message to broker");

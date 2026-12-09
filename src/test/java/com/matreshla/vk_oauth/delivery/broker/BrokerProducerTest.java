@@ -25,14 +25,14 @@ class BrokerProducerTest {
 
     @Test
     void sendsEventToOutputBinding() {
-        when(streamBridge.send("outputMappingFunc-out-0", event)).thenReturn(true);
+        when(streamBridge.send("userCreated-out-0", event)).thenReturn(true);
 
         assertThatCode(() -> producer.produce(event)).doesNotThrowAnyException();
     }
 
     @Test
     void throwsWhenBrokerRejectsMessage() {
-        when(streamBridge.send("outputMappingFunc-out-0", event)).thenReturn(false);
+        when(streamBridge.send("userCreated-out-0", event)).thenReturn(false);
 
         assertThatThrownBy(() -> producer.produce(event)).isInstanceOf(RuntimeException.class);
     }
