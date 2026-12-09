@@ -10,10 +10,9 @@ import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
 import com.matreshka.authservice.internal.configs.PasswordConfig;
-import com.matreshka.authservice.internal.exceptions.BadRequestException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
-import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
+import com.matreshka.authservice.internal.exceptions.InvalidCredentialsException;
 import com.matreshka.authservice.internal.infrastructure.mapper.UserMapper;
 import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.authservice.internal.repo.UserRepository;
@@ -95,11 +94,11 @@ public class AuthService implements AuthUseCase {
         log.info("[AUTH-SERVICE] Login attempt, type: {}", loginType);
 
         UserEntity userEntity = targetLocator.find(loginType.normalize(inputLogin), loginType).orElseThrow(
-                () -> new UserNotFoundException("Неверные данные")
+                () -> new InvalidCredentialsException("Неверные данные")
         );
 
         if (!passwordEncoder.passwordEncoder().matches(loginUserRequestDTO.password(), new String(userEntity.getPassword()))) {
-            throw new BadRequestException("Неверные данные");
+            throw new InvalidCredentialsException("Неверные данные");
         }
 
         Map<String, String> tokens = jwtService.generateTokens(userEntity.getId());

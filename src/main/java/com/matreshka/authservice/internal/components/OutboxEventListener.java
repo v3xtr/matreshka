@@ -18,6 +18,7 @@ public class OutboxEventListener {
 
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
+    private final OutboxTraceContext outboxTraceContext;
 
     @EventListener
     @Transactional
@@ -30,6 +31,7 @@ public class OutboxEventListener {
             outBoxEntity.setTopic(outboxTopic.topic());
             outBoxEntity.setPayload(objectMapper.writeValueAsString(brokerEvent));
             outBoxEntity.setProcessed(false);
+            outBoxEntity.setTraceParent(outboxTraceContext.currentTraceParent());
 
             outboxEventRepository.save(outBoxEntity);
 
