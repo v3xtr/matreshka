@@ -6,6 +6,7 @@ import com.matreshka.chat_service.delivery.broker.dto.NotificationEvent;
 import com.matreshka.chat_service.delivery.http.dto.ErrorResponse;
 import com.matreshka.chat_service.delivery.http.dto.MessageResponseDTO;
 import com.matreshka.chat_service.delivery.http.dto.SendMessageRequestDTO;
+import com.matreshka.chat_service.internal.domain.RoomIds;
 import com.matreshka.chat_service.internal.components.RoomSubscriptionRegistry;
 import com.matreshka.chat_service.internal.exceptions.ForbiddenException;
 import com.matreshka.chat_service.internal.exceptions.NotFoundException;
@@ -44,10 +45,10 @@ public class ChatSocket {
 
         MessageResponseDTO messageResponse = chatMapper.toResponse(event);
 
-        messagingTemplate.convertAndSend("/topic/room/" + roomId, event);
+        messagingTemplate.convertAndSend(RoomIds.topic(event.roomId()), event);
 
-        boolean receiverInRoom = subscriptionRegistry.isUserSubscribedToRoom(roomId, event.receiverId());
-        log.info("receiverId={}, roomId={}, receiverInRoom={}", event.receiverId(), roomId, receiverInRoom);
+        boolean receiverInRoom = subscriptionRegistry.isUserSubscribedToRoom(event.roomId(), event.receiverId());
+        log.info("receiverId={}, roomId={}, receiverInRoom={}", event.receiverId(), event.roomId(), receiverInRoom);
 
         if (!receiverInRoom) {
             brokerProducer.publishNotification(event);
@@ -59,17 +60,18 @@ public class ChatSocket {
     @MessageMapping("/chat.enterRoom/{roomId}")
     public void enterRoom(@DestinationVariable String roomId, SimpMessageHeaderAccessor headerAccessor) {
         String userId = extractUserId(headerAccessor);
+        String canonicalRoomId = RoomIds.canonical(roomId);
 
-        chatService.markMessagesAsRead(roomId, userId);
-        subscriptionRegistry.subscribe(userId + ":" + roomId, roomId, userId);
-        messagingTemplate.convertAndSendToUser(userId, "/queue/room-entered", roomId);
+        chatService.markMessagesAsRead(canonicalRoomId, userId);
+        subscriptionRegistry.subscribe(userId + ":" + canonicalRoomId, canonicalRoomId, userId);
+        messagingTemplate.convertAndSendToUser(userId, "/queue/room-entered", canonicalRoomId);
     }
 
     @MessageMapping("/chat.leaveRoom/{roomId}")
     public void leaveRoom(@DestinationVariable String roomId, SimpMessageHeaderAccessor headerAccessor) {
         String userId = extractUserId(headerAccessor);
 
-        subscriptionRegistry.unsubscribeBySession(userId + ":" + roomId);
+        subscriptionRegistry.unsubscribeBySession(userId + ":" + RoomIds.canonical(roomId));
     }
 
     @MessageExceptionHandler({NotFoundException.class, ForbiddenException.class})

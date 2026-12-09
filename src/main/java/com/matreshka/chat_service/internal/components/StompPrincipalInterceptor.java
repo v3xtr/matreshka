@@ -1,6 +1,7 @@
 package com.matreshka.chat_service.internal.components;
 
 import com.matreshka.chat_service.application.port.IChatService;
+import com.matreshka.chat_service.internal.domain.RoomIds;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -26,8 +27,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StompPrincipalInterceptor implements ChannelInterceptor {
 
-    private static final String ROOM_TOPIC_PREFIX = "/topic/room/";
-
     private final IChatService chatService;
 
     @Override
@@ -49,13 +48,10 @@ public class StompPrincipalInterceptor implements ChannelInterceptor {
         }
 
         if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-            String destination = accessor.getDestination();
-            if (destination != null && destination.startsWith(ROOM_TOPIC_PREFIX)) {
-                String roomId = destination.substring(ROOM_TOPIC_PREFIX.length());
-                if (!chatService.isParticipant(roomId, userId)) {
-                    log.warn("STOMP SUBSCRIBE rejected: user {} is not a participant of room {}", userId, roomId);
-                    throw new AccessDeniedException("Доступ запрещён");
-                }
+            String roomId = RoomIds.fromTopic(accessor.getDestination());
+            if (roomId != null && !chatService.isParticipant(roomId, userId)) {
+                log.warn("STOMP SUBSCRIBE rejected: user {} is not a participant of room {}", userId, roomId);
+                throw new AccessDeniedException("Доступ запрещён");
             }
         }
 

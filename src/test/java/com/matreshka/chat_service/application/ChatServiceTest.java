@@ -125,11 +125,11 @@ class ChatServiceTest {
         assertThat(event.id()).isEqualTo("m1");
         assertThat(event.senderId()).isEqualTo("a");
         assertThat(event.receiverId()).isEqualTo("b");
-        assertThat(event.roomId()).isEqualTo("b:a");
+        assertThat(event.roomId()).isEqualTo("a:b");
         assertThat(event.message()).isEqualTo("hi");
         assertThat(event.isRead()).isFalse();
         assertThat(event.createdAt()).isNotNull();
-        assertThat(document.getRoomId()).isEqualTo("b:a");
+        assertThat(document.getRoomId()).isEqualTo("a:b");
         assertThat(document.getSenderId()).isEqualTo("a");
     }
 
@@ -152,17 +152,12 @@ class ChatServiceTest {
     }
 
     @Test
-    void getReceiverIdFailsWhenRoomMissing() {
-        when(roomRepository.findById("a:b")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> chatService.getReceiverId("a:b", "a")).isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void getReceiverIdFailsWhenNoOtherParticipant() {
+    void sendMessageFailsWhenRoomHasNoOtherParticipant() {
         when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a")));
+        when(chatMapper.toDocument(any())).thenReturn(new MessageDocument());
 
-        assertThatThrownBy(() -> chatService.getReceiverId("a:b", "a")).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> chatService.sendMessage("a:b", new SendMessageRequestDTO("a", "hi"), "a"))
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
