@@ -52,7 +52,7 @@ public class VideoProcessor implements IVideoProcessor {
                 }, cpuExecutor)
                 .thenApplyAsync(output -> {
                     try {
-                        return s3.upload(output);
+                        return s3.upload(output, event.userId());
                     } finally {
                         output.delete();
                     }

@@ -75,7 +75,7 @@ class S3ServiceTest {
                 .withPropertyValues("aws.s3.bucket-name=" + BUCKET, "aws.s3.public-url=https://s3.example.com/" + BUCKET)
                 .withBean(S3Client.class, () -> s3Client)
                 .withBean(S3Service.class)
-                .run(context -> context.getBean(S3Service.class).upload(file));
+                .run(context -> context.getBean(S3Service.class).upload(file, "user-1"));
 
         ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(s3Client).putObject(request.capture(), any(RequestBody.class));
@@ -92,17 +92,17 @@ class S3ServiceTest {
     }
 
     @Test
-    void uploadsUnderProcessedPrefixAndDeletesLocalFile(@TempDir Path dir) throws Exception {
+    void uploadsIntoOwnersVideoFolderAndDeletesLocalFile(@TempDir Path dir) throws Exception {
         File file = Files.writeString(dir.resolve("output.mp4"), "converted").toFile();
 
-        String key = s3Service.upload(file);
+        String key = s3Service.upload(file, "user-1");
 
         ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
         ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
         verify(s3Client).putObject(request.capture(), body.capture());
         assertThat(request.getValue().bucket()).isEqualTo(BUCKET);
         assertThat(request.getValue().key()).isEqualTo(key);
-        assertThat(key).matches("processed/[0-9a-f-]{36}\\.mp4");
+        assertThat(key).matches("user-1/videos/[0-9a-f-]{36}\\.mp4");
         assertThat(body.getValue().optionalContentLength()).contains((long) "converted".length());
         assertThat(file).doesNotExist();
     }
@@ -112,7 +112,7 @@ class S3ServiceTest {
         File first = Files.writeString(dir.resolve("a.mp4"), "a").toFile();
         File second = Files.writeString(dir.resolve("b.mp4"), "b").toFile();
 
-        assertThat(s3Service.upload(first)).isNotEqualTo(s3Service.upload(second));
+        assertThat(s3Service.upload(first, "user-1")).isNotEqualTo(s3Service.upload(second, "user-1"));
     }
 
     @Test
