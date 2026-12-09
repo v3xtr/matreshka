@@ -4,7 +4,6 @@ import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.broker.dto.MediaNotificationEvent;
 import com.matreshka.media_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
-import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -32,12 +31,6 @@ public class BrokerProducer implements IBrokerProducer {
                 log.info("Sending event to videoProcessBinding-out-0");
                 publishToTopic("videoProcessBinding-out-0", event);
             }
-
-            if (MEDIA_TYPE.CHAT_MEDIA.name().equals(event.type())) {
-                log.info("Sending chat media to chatMediaBinding-out-0");
-                publishToTopic("chatMediaBinding-out-0", event);
-            }
-
         });
     }
 

@@ -65,11 +65,11 @@ class BrokerConsumerTest {
 
     @Test
     void processingResultFromWorkerOrMp4ShortcutCompletesSaga() {
-        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent("m1", "m1"));
-        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent(null, "m2"));
+        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent("m1", "m1", "u1/videos/c.mp4", "https://s3/c.mp4"));
+        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent(null, "m2", "u1/videos/d.mp4", "https://s3/d.mp4"));
 
-        verify(videoProcessingSaga).onProcessed("m1");
-        verify(videoProcessingSaga).onProcessed("m2");
+        verify(videoProcessingSaga).onProcessed("m1", "u1/videos/c.mp4", "https://s3/c.mp4");
+        verify(videoProcessingSaga).onProcessed("m2", "u1/videos/d.mp4", "https://s3/d.mp4");
     }
 
     @Test

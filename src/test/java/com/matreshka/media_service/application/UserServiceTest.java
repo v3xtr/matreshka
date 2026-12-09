@@ -9,6 +9,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
@@ -28,5 +32,14 @@ class UserServiceTest {
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
         verify(userRepo).save(captor.capture());
         assertThat(captor.getValue().getId()).isEqualTo("u1");
+    }
+
+    @Test
+    void processUserSkipsUserThatAlreadyExists() {
+        when(userRepo.existsById("u1")).thenReturn(true);
+
+        userService.processUser("u1");
+
+        verify(userRepo, never()).save(any());
     }
 }

@@ -3,6 +3,7 @@ package com.matreshka.media_service.application;
 import com.matreshka.media_service.application.port.IS3Service;
 import com.matreshka.media_service.delivery.broker.dto.MediaNotificationEvent;
 import com.matreshka.media_service.delivery.broker.port.IBrokerProducer;
+import com.matreshka.media_service.internal.domain.MediaStatus;
 import com.matreshka.media_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.media_service.internal.repo.IMediaRepo;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -53,13 +55,47 @@ class VideoProcessingSagaTest {
     }
 
     @Test
-    void successMarksProcessingMediaReady() {
-        when(mediaRepo.markReadyIfProcessing(eq(id), any())).thenReturn(1);
+    void successAdoptsConvertedFileAndDeletesOriginalUpload() {
+        MediaEntity media = media();
+        media.setStatus(MediaStatus.PROCESSING);
+        when(mediaRepo.findById(id)).thenReturn(Optional.of(media));
+        when(mediaRepo.completeProcessing(eq(id), eq("u1/videos/c.mp4"), eq("https://s3/c.mp4"), any())).thenReturn(1);
 
-        saga.onProcessed(id.toString());
+        saga.onProcessed(id.toString(), "u1/videos/c.mp4", "https://s3/c.mp4");
 
-        verify(mediaRepo).markReadyIfProcessing(eq(id), any(LocalDateTime.class));
+        verify(s3Service).deleteObject("u1/videos/a.mov");
+        verifyNoInteractions(brokerProducer);
+    }
+
+    @Test
+    void lateSuccessAfterTimeoutStillCompletesTheVideo() {
+        MediaEntity media = media();
+        media.setStatus(MediaStatus.FAILED);
+        when(mediaRepo.findById(id)).thenReturn(Optional.of(media));
+        when(mediaRepo.completeProcessing(eq(id), any(), any(), any())).thenReturn(1);
+
+        saga.onProcessed(id.toString(), "u1/videos/c.mp4", "https://s3/c.mp4");
+
+        verify(mediaRepo).completeProcessing(eq(id), eq("u1/videos/c.mp4"), eq("https://s3/c.mp4"), any(LocalDateTime.class));
+    }
+
+    @Test
+    void successForReadyMediaIsIgnored() {
+        MediaEntity media = media();
+        media.setStatus(MediaStatus.READY);
+        when(mediaRepo.findById(id)).thenReturn(Optional.of(media));
+
+        saga.onProcessed(id.toString(), "u1/videos/a.mov", "https://s3/a.mov");
+
+        verify(mediaRepo, never()).completeProcessing(any(), any(), any(), any());
         verifyNoInteractions(s3Service, brokerProducer);
+    }
+
+    @Test
+    void successWithoutProcessedFileIsIgnored() {
+        saga.onProcessed(id.toString(), null, null);
+
+        verifyNoInteractions(mediaRepo, s3Service, brokerProducer);
     }
 
     @Test
@@ -112,7 +148,7 @@ class VideoProcessingSagaTest {
 
     @Test
     void invalidMediaIdIsIgnored() {
-        saga.onProcessed("not-a-uuid");
+        saga.onProcessed("not-a-uuid", "k", "u");
         saga.onFailed(null, "boom");
 
         verifyNoInteractions(mediaRepo, s3Service, brokerProducer);

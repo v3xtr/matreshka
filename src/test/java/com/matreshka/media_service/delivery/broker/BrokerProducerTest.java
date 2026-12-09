@@ -59,17 +59,6 @@ class BrokerProducerTest {
     }
 
     @Test
-    void chatMediaAlsoGoesToChatBinding() {
-        MediaResponseDTO event = event("mp4", "CHAT_MEDIA");
-        when(streamBridge.send(anyString(), any())).thenReturn(true);
-
-        brokerProducer.publishMedia(List.of(event));
-
-        verify(streamBridge).send("videoSuccessBinding-out-0", event);
-        verify(streamBridge).send("chatMediaBinding-out-0", event);
-    }
-
-    @Test
     void publishFailsWhenBindingRejects() {
         when(streamBridge.send(anyString(), any())).thenReturn(false);
 

@@ -51,7 +51,7 @@ public class BrokerConsumer {
     public Consumer<VideoProcessedEvent> mediaProcessed() {
         return event -> {
             log.info("[Kafka Consumer] Received video processing result for media {}", event.mediaId());
-            videoProcessingSaga.onProcessed(event.mediaId());
+            videoProcessingSaga.onProcessed(event.mediaId(), event.s3Key(), event.cdnUrl());
         };
     }
 

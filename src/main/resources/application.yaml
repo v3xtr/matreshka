@@ -68,9 +68,6 @@ spring:
         deleteMediaBinding-out-0:
           destination: media.deleted
 
-        chatMediaBinding-out-0:
-          destination: chat-media-topic
-
         # Video processing saga: completion, failure (compensation) and user notification.
         mediaProcessed-in-0:
           destination: media-processor-result
