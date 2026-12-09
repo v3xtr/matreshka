@@ -27,13 +27,16 @@ public class VideoController {
     private final IBrokerProducer brokerProducer;
 
     @PostMapping("/add-view")
-    public ResponseEntity<Void> addView(@Valid @RequestBody VideoRequestDTO videoRequestDTO){
-        videoService.addView(videoRequestDTO);
+    public ResponseEntity<Void> addView(
+            @Valid @RequestBody VideoRequestDTO videoRequestDTO,
+            @AuthenticationPrincipal String userId
+    ){
+        videoService.addView(new VideoRequestDTO(userId, videoRequestDTO.videoId()));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/user-views")
-    public ResponseEntity<UserResponseDTO> getUserViews(@RequestParam String userId){
+    public ResponseEntity<UserResponseDTO> getUserViews(@AuthenticationPrincipal String userId){
         return ResponseEntity.ok(videoService.getUserViews(userId));
     }
 

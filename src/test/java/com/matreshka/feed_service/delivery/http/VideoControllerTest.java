@@ -4,6 +4,7 @@ import com.matreshka.feed_service.application.port.IVideoService;
 import com.matreshka.feed_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.feed_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.feed_service.delivery.http.dto.DeleteVideoRequestDTO;
+import com.matreshka.feed_service.delivery.http.dto.VideoRequestDTO;
 import com.matreshka.feed_service.internal.ForbiddenException;
 import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.configs.SecurityConfig;
@@ -205,5 +206,40 @@ class VideoControllerTest {
         mockMvc.perform(put("/api/feed/video/add-view").cookie(auth))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(content().string("Метод не поддерживается"));
+    }
+
+    @Test
+    void addViewRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/feed/video/add-view")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"someone-else\",\"videoId\":\"" + videoId + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(videoService);
+    }
+
+    @Test
+    void addViewIgnoresUserIdFromBody() throws Exception {
+        mockMvc.perform(post("/api/feed/video/add-view").cookie(auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":\"someone-else\",\"videoId\":\"" + videoId + "\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(videoService).addView(new VideoRequestDTO("user-1", videoId.toString()));
+    }
+
+    @Test
+    void userViewsReturnsOnlyCallersHistory() throws Exception {
+        mockMvc.perform(get("/api/feed/video/user-views").param("userId", "someone-else").cookie(auth))
+                .andExpect(status().isOk());
+
+        verify(videoService).getUserViews("user-1");
+        verify(videoService, never()).getUserViews("someone-else");
+    }
+
+    @Test
+    void userViewsRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/feed/video/user-views").param("userId", "user-1"))
+                .andExpect(status().isUnauthorized());
     }
 }
