@@ -4,6 +4,7 @@ import com.matreshka.authservice.delivery.http.dto.ErrorResponse;
 import com.matreshka.authservice.internal.exceptions.BadRequestException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.ExternalServiceException;
+import com.matreshka.authservice.internal.exceptions.InvalidCredentialsException;
 import com.matreshka.authservice.internal.exceptions.TooManyRequestsException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
 import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
@@ -45,6 +46,13 @@ public class AuthControllerAdvice {
         log.error("Conflict exception: {}", e.getMessage());
 
         return error(HttpStatus.CONFLICT, e.getMessage(), "CONFLICT");
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(InvalidCredentialsException e) {
+        log.warn("Login rejected: invalid credentials");
+
+        return error(HttpStatus.UNAUTHORIZED, e.getMessage(), "INVALID_CREDENTIALS");
     }
 
     @ExceptionHandler(UnauthorizedException.class)

@@ -12,10 +12,9 @@ import com.matreshka.authservice.internal.components.IdGenerator;
 import com.matreshka.authservice.internal.components.JwtBuilder;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
 import com.matreshka.authservice.internal.configs.PasswordConfig;
-import com.matreshka.authservice.internal.exceptions.BadRequestException;
+import com.matreshka.authservice.internal.exceptions.InvalidCredentialsException;
 import com.matreshka.authservice.internal.exceptions.ConflictException;
 import com.matreshka.authservice.internal.exceptions.UnauthorizedException;
-import com.matreshka.authservice.internal.exceptions.UserNotFoundException;
 import com.matreshka.authservice.internal.infrastructure.mapper.UserMapper;
 import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.authservice.internal.repo.UserRepository;
@@ -148,7 +147,7 @@ class AuthServiceTest {
         when(targetLocator.find("user@mail.ru", VerificationType.EMAIL)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authService.login(new LoginUserRequest("User@Mail.ru", "password1")))
-                .isInstanceOf(UserNotFoundException.class);
+                .isInstanceOf(InvalidCredentialsException.class);
     }
 
     @Test
@@ -158,7 +157,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login(new LoginUserRequest("user@mail.ru", "wrong")))
-                .isInstanceOf(BadRequestException.class);
+                .isInstanceOf(InvalidCredentialsException.class);
 
         verify(jwtBuilder, never()).generateTokens(any());
     }

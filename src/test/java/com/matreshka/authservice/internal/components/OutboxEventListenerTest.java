@@ -29,7 +29,7 @@ class OutboxEventListenerTest {
     void storesSerializedEventAsPendingOutboxRecord() {
         UserRegisteredEvent event = UserRegisteredEvent.ofEmailRegistration("100", "a@b.c", "Ivan", "+79991234567");
 
-        new OutboxEventListener(outboxEventRepository, objectMapper).handleBrokerEvent(event);
+        new OutboxEventListener(outboxEventRepository, objectMapper, new OutboxTraceContext(io.micrometer.tracing.Tracer.NOOP, io.micrometer.tracing.propagation.Propagator.NOOP)).handleBrokerEvent(event);
 
         ArgumentCaptor<OutboxEventEntity> saved = ArgumentCaptor.forClass(OutboxEventEntity.class);
         verify(outboxEventRepository).save(saved.capture());
@@ -42,7 +42,7 @@ class OutboxEventListenerTest {
     @Test
     void persistenceFailureIsPropagatedToRollBackCaller() {
         when(outboxEventRepository.save(any())).thenThrow(new IllegalStateException("db down"));
-        OutboxEventListener listener = new OutboxEventListener(outboxEventRepository, objectMapper);
+        OutboxEventListener listener = new OutboxEventListener(outboxEventRepository, objectMapper, new OutboxTraceContext(io.micrometer.tracing.Tracer.NOOP, io.micrometer.tracing.propagation.Propagator.NOOP));
 
         assertThatThrownBy(() -> listener.handleBrokerEvent(UserRegisteredEvent.ofEmailRegistration("100", "a@b.c", "Ivan", "+7")))
                 .isInstanceOf(RuntimeException.class)

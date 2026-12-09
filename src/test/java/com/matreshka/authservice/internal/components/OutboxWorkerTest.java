@@ -35,7 +35,7 @@ class OutboxWorkerTest {
     private BrokerEventPublisher brokerEventPublisher;
 
     private OutboxWorker worker() {
-        return new OutboxWorker(outboxEventRepository, brokerEventPublisher, objectMapper);
+        return new OutboxWorker(outboxEventRepository, brokerEventPublisher, objectMapper, new OutboxTraceContext(io.micrometer.tracing.Tracer.NOOP, io.micrometer.tracing.propagation.Propagator.NOOP));
     }
 
     private OutboxEventEntity entity(String topic, BrokerEvent event) {
