@@ -13,6 +13,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -22,45 +23,26 @@ import java.util.Collections;
 @Slf4j
 public class AuthFilter extends OncePerRequestFilter {
 
+    private static final String ACCESS_TOKEN_COOKIE = "access_token";
+
     private final IJwtProvider jwtProvider;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
+    protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
+        Cookie cookie = WebUtils.getCookie(request, ACCESS_TOKEN_COOKIE);
+        String userId = cookie != null && jwtProvider.isValidToken(cookie.getValue())
+                ? jwtProvider.extractUserId(cookie.getValue())
+                : null;
 
-        String path = request.getRequestURI();
-        log.info("[AuthFilter] DEBUG PATH: {}", path);
-
-        String token = null;
-        Cookie[] cookies = request.getCookies();
-
-        if (cookies != null) {
-            log.info("[AuthFilter] Cookies received: {}", cookies.length);
-            for (Cookie c : cookies) {
-                if ("access_token".equals(c.getName())) {
-                    token = c.getValue();
-                }
-            }
+        if (userId != null) {
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList()));
         } else {
-            log.warn("[AuthFilter] No cookies at all");
+            log.debug("No valid access token for {}", request.getRequestURI());
         }
 
-        if (token != null && jwtProvider.isValidToken(token)) {
-            String userId = jwtProvider.extractUserId(token);
-            log.info("[AuthFilter] Token valid for user {} at {}", userId, path);
-
-            var auth = new UsernamePasswordAuthenticationToken(
-                    userId,
-                    null,
-                    Collections.emptyList()
-            );
-
-            SecurityContextHolder.getContext().setAuthentication(auth);
-            filterChain.doFilter(request, response);
-        } else {
-            log.warn("[AuthFilter] No valid token for {}", path);
-            filterChain.doFilter(request, response);
-        }
+        filterChain.doFilter(request, response);
     }
 }

@@ -11,4 +11,5 @@ import org.springframework.stereotype.Repository;
 public interface IMediaRepo extends JpaRepository<MediaEntity, String> {
     @Modifying
     @Query("DELETE FROM MediaEntity m WHERE m.id = :id")
-    void deleteBys3Key(@Param("id") String id);}
+    int deleteMediaById(@Param("id") String id);
+}

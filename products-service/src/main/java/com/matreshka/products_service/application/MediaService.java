@@ -11,6 +11,7 @@ import com.matreshka.products_service.internal.repo.IMediaRepo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -55,7 +56,9 @@ public class MediaService implements IMediaService {
     }
 
     @Override
-    public void deleteMedia(String s3Key) {
-        mediaRepo.deleteBys3Key(s3Key);
+    @Transactional
+    public void deleteMedia(String mediaId) {
+        int deleted = mediaRepo.deleteMediaById(mediaId);
+        log.info("Deleted {} media record(s) for media {}", deleted, mediaId);
     }
 }

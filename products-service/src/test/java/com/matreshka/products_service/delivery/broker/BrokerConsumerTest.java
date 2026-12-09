@@ -12,6 +12,8 @@ import org.mockito.ArgumentCaptor;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -88,12 +90,18 @@ class BrokerConsumerTest {
     }
 
     @Test
-    void mediaDeleteUsesS3Key() {
-        MediaDeleteEvent event = mock(MediaDeleteEvent.class);
-        when(event.s3Key()).thenReturn("key");
+    void mediaDeleteDeletesByMediaId() {
+        UUID id = UUID.randomUUID();
 
-        consumer.mediaDelete().accept(event);
+        consumer.mediaDelete().accept(new MediaDeleteEvent(id, "u1/videos/a.mp4"));
 
-        verify(mediaService).deleteMedia("key");
+        verify(mediaService).deleteMedia(id.toString());
+    }
+
+    @Test
+    void mediaDeleteWithoutIdIsIgnored() {
+        consumer.mediaDelete().accept(new MediaDeleteEvent(null, "u1/videos/a.mp4"));
+
+        verifyNoInteractions(mediaService);
     }
 }

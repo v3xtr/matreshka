@@ -88,9 +88,9 @@ class MediaServiceTest {
     }
 
     @Test
-    void deleteMediaDeletesByS3Key() {
-        service.deleteMedia("key");
+    void deleteMediaDeletesById() {
+        service.deleteMedia("media-1");
 
-        verify(mediaRepo).deleteBys3Key("key");
+        verify(mediaRepo).deleteMediaById("media-1");
     }
 }

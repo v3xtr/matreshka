@@ -58,7 +58,11 @@ public class BrokerConsumer {
     public Consumer<MediaDeleteEvent> mediaDelete() {
         return dto -> {
             log.info("Received media delete event for id: {}, s3Key: {}", dto.id(), dto.s3Key());
-            videoService.deleteMedia(dto.s3Key());
+            if (dto.id() == null) {
+                log.warn("Ignoring media delete event without media id");
+                return;
+            }
+            videoService.deleteMedia(dto.id().toString());
         };
     }
 }

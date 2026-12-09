@@ -19,6 +19,10 @@ public class UserService implements IUserService {
 
     @Override
     public void processUser(UserRegisteredEvent event) {
+        if (userRepo.existsById(event.id())) {
+            log.info("User {} already exists, skipping user.created event", event.id());
+            return;
+        }
         try{
             UserEntity user = userMapper.toEntity(event);
             userRepo.save(user);

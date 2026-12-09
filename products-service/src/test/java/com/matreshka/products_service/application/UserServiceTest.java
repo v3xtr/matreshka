@@ -33,6 +33,16 @@ class UserServiceTest {
     }
 
     @Test
+    void processUserSkipsUserThatAlreadyExists() {
+        when(userRepo.existsById("u1")).thenReturn(true);
+
+        service.processUser(new UserRegisteredEvent("u1"));
+
+        verify(userRepo, never()).save(any());
+        verifyNoInteractions(userMapper);
+    }
+
+    @Test
     void saveFailureIsSwallowed() {
         when(userMapper.toEntity(any())).thenReturn(new UserEntity());
         when(userRepo.save(any())).thenThrow(new IllegalStateException("duplicate"));
