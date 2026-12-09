@@ -66,7 +66,7 @@ class VideoProcessorTest {
     void runsDownloadConvertUploadAndReportsSuccess() {
         when(s3.download(EVENT.s3Key())).thenReturn(input);
         when(converter.convert(input)).thenReturn(output);
-        when(s3.upload(output)).thenReturn("processed/result.mp4");
+        when(s3.upload(output, "user-1")).thenReturn("processed/result.mp4");
         when(s3.publicUrl("processed/result.mp4")).thenReturn("https://s3/bucket/processed/result.mp4");
 
         processor.processVideo(EVENT);
@@ -74,7 +74,7 @@ class VideoProcessorTest {
         InOrder order = inOrder(s3, converter, producer);
         order.verify(s3).download(EVENT.s3Key());
         order.verify(converter).convert(input);
-        order.verify(s3).upload(output);
+        order.verify(s3).upload(output, "user-1");
         order.verify(producer).sendSuccess(EVENT, "processed/result.mp4", "https://s3/bucket/processed/result.mp4");
         verify(producer, never()).sendError(anyString(), anyString());
         assertThat(input).doesNotExist();
@@ -88,7 +88,7 @@ class VideoProcessorTest {
         processor.processVideo(EVENT);
 
         verifyNoInteractions(converter);
-        verify(s3, never()).upload(any());
+        verify(s3, never()).upload(any(), any());
         assertErrorReported("no such key");
     }
 
@@ -99,7 +99,7 @@ class VideoProcessorTest {
 
         processor.processVideo(EVENT);
 
-        verify(s3, never()).upload(any());
+        verify(s3, never()).upload(any(), any());
         assertErrorReported("ffmpeg failed");
         assertThat(input).doesNotExist();
     }
@@ -108,7 +108,7 @@ class VideoProcessorTest {
     void reportsErrorWhenUploadFails() {
         when(s3.download(EVENT.s3Key())).thenReturn(input);
         when(converter.convert(input)).thenReturn(output);
-        when(s3.upload(output)).thenThrow(new RuntimeException("upload refused"));
+        when(s3.upload(output, "user-1")).thenThrow(new RuntimeException("upload refused"));
 
         processor.processVideo(EVENT);
 

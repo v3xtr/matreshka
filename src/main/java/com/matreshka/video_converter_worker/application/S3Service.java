@@ -52,9 +52,10 @@ public class S3Service implements IS3Service {
     }
 
     @Override
-    public String upload(File file) {
+    public String upload(File file, String ownerId) {
         log.info("Uploading file {} to S3...", file.getName());
-        String s3Key = "processed/" + UUID.randomUUID() + ".mp4";
+        // Converted videos live in the owner's folder, like uploads, so media-service ownership checks apply to them.
+        String s3Key = "%s/videos/%s.mp4".formatted(ownerId, UUID.randomUUID());
 
         var request = PutObjectRequest.builder()
                 .bucket(bucketName)
