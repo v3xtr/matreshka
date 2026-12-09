@@ -12,6 +12,7 @@ import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadPartUrlDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
+import com.matreshka.media_service.internal.domain.MediaStatus;
 import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.media_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.UserEntity;
@@ -113,6 +114,7 @@ public class MediaService implements IMediaService {
                         entity.setS3Key(dto.s3Key());
                         entity.setCdnUrl(s3Service.publicUrl(dto.s3Key()));
                         entity.setPublishedAt(LocalDateTime.now());
+                        entity.setStatus(needsConversion(entity) ? MediaStatus.PROCESSING : MediaStatus.READY);
                         return entity;
                     })
                     .toList();
@@ -170,6 +172,11 @@ public class MediaService implements IMediaService {
         }
     }
 
+
+    // Must match BrokerProducer.publishMedia: these are the videos sent to video-converter-worker.
+    private static boolean needsConversion(MediaEntity entity) {
+        return entity.getType() == MEDIA_TYPE.VIDEOS && !"mp4".equals(entity.getFileExtension());
+    }
 
     private void requireOwnedKey(String userId, String s3Key) {
         if (!s3Key.startsWith(userId + "/")) {

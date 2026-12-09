@@ -1,6 +1,7 @@
 package com.matreshka.media_service.internal.infrastructure.persistence;
 
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
+import com.matreshka.media_service.internal.domain.MediaStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -59,6 +60,10 @@ public class MediaEntity {
 
     @Column(name = "advert_id")
     private String advertId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 16)
+    private MediaStatus status = MediaStatus.READY;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

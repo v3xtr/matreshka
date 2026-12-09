@@ -1,6 +1,7 @@
 package com.matreshka.media_service.delivery.broker;
 
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
+import com.matreshka.media_service.delivery.broker.dto.MediaNotificationEvent;
 import com.matreshka.media_service.delivery.broker.port.IBrokerProducer;
 import com.matreshka.media_service.delivery.http.dto.MediaResponseDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
@@ -47,6 +48,14 @@ public class BrokerProducer implements IBrokerProducer {
         if (!sent) {
             log.error("[MediaService BrokerProducer deleteMedia]: error sending to binding deleteMediaBinding-out-0");
             throw new RuntimeException("Внутренняя ошибка сервера");
+        }
+    }
+
+    public void publishNotification(MediaNotificationEvent notificationEvent) {
+        boolean sent = streamBridge.send("mediaNotification-out-0", notificationEvent);
+
+        if (!sent) {
+            log.error("[MediaService BrokerProducer publishNotification]: error sending to binding mediaNotification-out-0");
         }
     }
 

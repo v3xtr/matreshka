@@ -10,6 +10,7 @@ import com.matreshka.media_service.delivery.http.dto.UploadCompleteRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadInitRequestDTO;
 import com.matreshka.media_service.delivery.http.dto.UploadInitResponseDTO;
 import com.matreshka.media_service.internal.domain.MEDIA_TYPE;
+import com.matreshka.media_service.internal.domain.MediaStatus;
 import com.matreshka.media_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.media_service.internal.infrastructure.persistence.MediaEntity;
 import com.matreshka.media_service.internal.infrastructure.persistence.UserEntity;
@@ -166,6 +167,27 @@ class MediaServiceTest {
         assertThat(saved.getFileName()).isNotBlank();
         assertThat(saved.getPublishedAt()).isNotNull();
         verify(userRepo, never()).save(any());
+    }
+
+    @Test
+    void createMarksVideosThatNeedConversionAsProcessing() throws Exception {
+        MediaEntity mov = new MediaEntity();
+        mov.setType(MEDIA_TYPE.VIDEOS);
+        mov.setFileExtension("quicktime");
+        MediaEntity mp4 = new MediaEntity();
+        mp4.setType(MEDIA_TYPE.VIDEOS);
+        mp4.setFileExtension("mp4");
+        MediaCreateRequestDTO movDto = request("u1/videos/a.mov");
+        MediaCreateRequestDTO mp4Dto = request("u1/videos/b.mp4");
+        when(userRepo.findById("u1")).thenReturn(Optional.of(new UserEntity("u1", null)));
+        when(mediaMapper.toEntity(movDto)).thenReturn(mov);
+        when(mediaMapper.toEntity(mp4Dto)).thenReturn(mp4);
+        when(mediaRepo.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        mediaService.create(List.of(movDto, mp4Dto), "u1");
+
+        assertThat(mov.getStatus()).isEqualTo(MediaStatus.PROCESSING);
+        assertThat(mp4.getStatus()).isEqualTo(MediaStatus.READY);
     }
 
     @Test

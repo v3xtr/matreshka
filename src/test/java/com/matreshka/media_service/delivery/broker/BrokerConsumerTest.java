@@ -1,6 +1,9 @@
 package com.matreshka.media_service.delivery.broker;
 
 import com.matreshka.media_service.application.port.IMediaService;
+import com.matreshka.media_service.application.port.IVideoProcessingSaga;
+import com.matreshka.media_service.delivery.broker.dto.VideoProcessedEvent;
+import com.matreshka.media_service.delivery.broker.dto.VideoProcessingFailedEvent;
 import com.matreshka.media_service.application.port.IUserService;
 import com.matreshka.media_service.delivery.broker.dto.MediaDeleteEvent;
 import com.matreshka.media_service.delivery.broker.dto.UserRegisteredEvent;
@@ -23,6 +26,8 @@ class BrokerConsumerTest {
     private IUserService userService;
     @Mock
     private IMediaService mediaService;
+    @Mock
+    private IVideoProcessingSaga videoProcessingSaga;
 
     @InjectMocks
     private BrokerConsumer brokerConsumer;
@@ -56,5 +61,21 @@ class BrokerConsumerTest {
                 .readValue("{\"userId\":\"u3\",\"email\":\"x\"}", UserRegisteredEvent.class);
 
         assertThat(event.id()).isEqualTo("u3");
+    }
+
+    @Test
+    void processingResultFromWorkerOrMp4ShortcutCompletesSaga() {
+        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent("m1", "m1"));
+        brokerConsumer.mediaProcessed().accept(new VideoProcessedEvent(null, "m2"));
+
+        verify(videoProcessingSaga).onProcessed("m1");
+        verify(videoProcessingSaga).onProcessed("m2");
+    }
+
+    @Test
+    void processingErrorStartsCompensation() {
+        brokerConsumer.mediaProcessingFailed().accept(new VideoProcessingFailedEvent("m1", "boom"));
+
+        verify(videoProcessingSaga).onFailed("m1", "boom");
     }
 }
