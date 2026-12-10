@@ -56,7 +56,7 @@ public class NotificationCacheRepo implements INotificationCacheRepo {
         try {
             return objectMapper.readValue(json, ChatNotificationEvent.class);
         } catch (Exception e) {
-            log.error("[NotificationCacheRepo deserialize]: Failed to deserialize: {}", e.getMessage());
+            log.error("[NotificationCacheRepo deserialize]: Failed to deserialize cached notification", e);
             return null;
         }
     }

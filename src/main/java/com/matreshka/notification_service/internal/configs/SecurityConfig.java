@@ -1,5 +1,7 @@
 package com.matreshka.notification_service.internal.configs;
 
+import com.matreshka.notification_service.internal.infrastructure.security.SecurityExceptionHandler;
+import com.matreshka.notification_service.internal.logging.RequestLoggingFilter;
 import com.matreshka.notification_service.internal.middleware.AuthFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -8,10 +10,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -22,11 +26,16 @@ public class SecurityConfig {
     private final AuthFilter authFilter;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
+                                                   SecurityExceptionHandler securityExceptionHandler) throws Exception {
         return httpSecurity
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(securityExceptionHandler)
+                        .accessDeniedHandler(securityExceptionHandler))
+                .addFilterBefore(new RequestLoggingFilter(), ExceptionTranslationFilter.class)
                 .addFilterBefore(authFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
@@ -42,6 +51,11 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 ).build();
+    }
+
+    @Bean
+    public SecurityExceptionHandler securityExceptionHandler(ObjectMapper objectMapper) {
+        return new SecurityExceptionHandler(objectMapper);
     }
 
     private CorsConfigurationSource corsConfigurationSource() {
