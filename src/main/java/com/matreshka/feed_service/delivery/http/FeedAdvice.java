@@ -28,7 +28,7 @@ public class FeedAdvice {
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<String> handleNotFound(NotFoundException e) {
-        log.error("Element not found: {}", e.getMessage());
+        log.warn("Element not found: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
     }
 
@@ -40,7 +40,7 @@ public class FeedAdvice {
 
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<String> handleForbidden(ForbiddenException e) {
-        log.error("Access denied: {}", e.getMessage());
+        log.warn("Access denied: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
     }
 
