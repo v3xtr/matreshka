@@ -8,6 +8,7 @@ import com.matreshka.profile_service.delivery.http.dto.ReviewResponseDTO;
 import com.matreshka.profile_service.delivery.http.dto.UserResponseDTO;
 import com.matreshka.profile_service.delivery.http.dto.UserUpdateRequestDTO;
 import com.matreshka.profile_service.internal.configs.JsonNullable;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.BadRequestException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IEmployeeMapper;
@@ -121,19 +122,6 @@ class ProfileServiceTest {
         assertThat(user.getCity()).isNull();
         assertThat(user.getDescription()).isNull();
         assertThat(user.getAvatarUrl()).isNull();
-    }
-
-    @Test
-    void updateProfileIgnoresInvalidRole() {
-        UserEntity user = UserEntity.builder().id("u1").role(ROLE.PRIVATE_PERSON).build();
-        when(userRepository.findById("u1")).thenReturn(Optional.of(user));
-        when(userRepository.save(user)).thenReturn(user);
-        UserUpdateRequestDTO dto = new UserUpdateRequestDTO(
-                null, null, null, null, JsonNullable.of("admin"), null);
-
-        profileService.updateProfile("u1", dto);
-
-        assertThat(user.getRole()).isEqualTo(ROLE.PRIVATE_PERSON);
     }
 
     @Test
@@ -267,5 +255,18 @@ class ProfileServiceTest {
 
     private static ReviewResponseDTO review(String id, String authorId, UUID productId) {
         return new ReviewResponseDTO(id, authorId, "u1", null, null, 5, "ok", null, false, null, productId);
+    }
+
+    @Test
+    void updateProfileRejectsUnknownProfileType() {
+        UserEntity user = UserEntity.builder().id("u1").build();
+        when(userRepository.findById("u1")).thenReturn(Optional.of(user));
+        UserUpdateRequestDTO dto = new UserUpdateRequestDTO(
+                null, null, null, null, JsonNullable.of("admin"), null);
+
+        assertThatThrownBy(() -> profileService.updateProfile("u1", dto))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Некорректный тип профиля");
+        verify(userRepository, never()).save(any());
     }
 }
