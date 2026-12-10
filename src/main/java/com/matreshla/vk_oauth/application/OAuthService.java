@@ -76,6 +76,7 @@ public class OAuthService implements IOAuthService {
                 + "&code_challenge=" + pkce.challenge()
                 + "&code_challenge_method=S256";
 
+        log.info("VK authorization started");
         return new AuthorizationUrl(url, state);
     }
 
