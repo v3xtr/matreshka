@@ -27,7 +27,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<UserRegisteredEvent> consumeUserCreated() {
         return e -> {
-            log.info("Consuming user created event: {}", e);
+            log.info("Consuming user created event for user {}", e.id());
             userService.processUser(e);
         };
     }

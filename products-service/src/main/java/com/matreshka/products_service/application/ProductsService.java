@@ -8,6 +8,7 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.transport.TransportException;
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
+import com.matreshka.products_service.delivery.broker.dto.AdvertVideoReleasedEvent;
 import com.matreshka.products_service.delivery.http.dto.*;
 import com.matreshka.products_service.internal.domain.AdvertDocument;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
@@ -28,14 +29,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 
@@ -56,44 +60,34 @@ public class ProductsService implements IProductsService {
     @Override
     @Transactional
     public void create(String userId, AdvertCreateRequestDTO advertRequestDTO) {
-        try {
-            AdvertEntity advert = advertEntityMapper.toEntity(advertRequestDTO);
-            advert.setUserId(userId);
+        AdvertEntity advert = advertEntityMapper.toEntity(advertRequestDTO);
+        advert.setUserId(userId);
 
-            if (advert.getPictures() != null) {
-                advert.getPictures().forEach(picture -> picture.setAdvert(advert));
-            }
-            if (advert.getServices() != null) {
-                advert.getServices().forEach(service -> service.setAdvert(advert));
-            }
-            if (advert.getWorkSchedule() != null) {
-                advert.getWorkSchedule().forEach(schedule -> schedule.setAdvert(advert));
-            }
-            if (advert.getVideo() != null) {
-                advert.getVideo().setAdvert(advert);
-            }
-
-            AdvertEntity savedAdvert = advertRepo.save(advert);
-
-            AdvertDocument advertDocument = advertEntityMapper.toDocument(savedAdvert);
-
-            advertSearchRepo.save(advertDocument);
-            savedAdvert.setIsInElastic(true);
-
-            eventPublisher.publishEvent(new AdvertNotificationEvent(
-                    UUID.randomUUID().toString(),
-                    savedAdvert.getUserId(),
-                    "Ваше объявление \"" + savedAdvert.getTitle() + "\" опубликовано",
-                    LocalDateTime.now()
-            ));
-
-        } catch (NotFoundException e) {
-            log.error("Advert not found", e);
-            throw new NotFoundException("Товар не найден");
-        } catch (Exception e) {
-            log.error("Error creating advert", e);
-            throw new RuntimeException("Error creating advert", e);
+        if (advert.getPictures() != null) {
+            advert.getPictures().forEach(picture -> picture.setAdvert(advert));
         }
+        if (advert.getServices() != null) {
+            advert.getServices().forEach(service -> service.setAdvert(advert));
+        }
+        if (advert.getWorkSchedule() != null) {
+            advert.getWorkSchedule().forEach(schedule -> schedule.setAdvert(advert));
+        }
+
+        AdvertEntity savedAdvert = advertRepo.save(advert);
+        if (StringUtils.hasText(advertRequestDTO.videoId())) {
+            attachVideo(savedAdvert, advertRequestDTO.videoId(), userId);
+        }
+
+        advertSearchRepo.save(advertEntityMapper.toDocument(savedAdvert));
+        savedAdvert.setIsInElastic(true);
+        log.info("Advert {} created by user {}", savedAdvert.getId(), userId);
+
+        eventPublisher.publishEvent(new AdvertNotificationEvent(
+                UUID.randomUUID().toString(),
+                savedAdvert.getUserId(),
+                "Ваше объявление \"" + savedAdvert.getTitle() + "\" опубликовано",
+                LocalDateTime.now()
+        ));
     }
 
     @Override
@@ -114,6 +108,13 @@ public class ProductsService implements IProductsService {
         }
 
         advertEntityMapper.toEntity(advertRequestDTO, existing);
+        replaceChildren(existing.getPictures(), existing::setPictures, advertEntityMapper.mapPictures(advertRequestDTO.pictures()));
+        replaceChildren(existing.getServices(), existing::setServices, advertEntityMapper.mapServices(advertRequestDTO.services()));
+        replaceChildren(existing.getWorkSchedule(), existing::setWorkSchedule,
+                advertEntityMapper.mapWorkSchedule(advertRequestDTO.workSchedule()));
+        if (StringUtils.hasText(advertRequestDTO.videoId())) {
+            attachVideo(existing, advertRequestDTO.videoId(), userId);
+        }
 
         if (existing.getPictures() != null) {
             existing.getPictures().forEach(picture -> picture.setAdvert(existing));
@@ -251,6 +252,14 @@ public class ProductsService implements IProductsService {
             throw new ForbiddenException("Нет прав на это действие");
         }
 
+        MediaEntity video = advert.getVideo();
+        String videoId = video != null ? video.getId() : null;
+        if (video != null) {
+            // The media row is owned by media-service and outlives the advert; unlink it before deleting.
+            video.setAdvert(null);
+            advert.setVideo(null);
+        }
+
         advertRepo.delete(advert);
         advertRepo.flush();
 
@@ -262,27 +271,59 @@ public class ProductsService implements IProductsService {
         } catch (IOException e) {
             throw new UncheckedIOException("Не удалось удалить объявление из поиска", e);
         }
+
+        log.info("Advert {} deleted by user {}", id, userId);
+        if (videoId != null) {
+            eventPublisher.publishEvent(new AdvertVideoReleasedEvent(UUID.fromString(videoId)));
+        }
     }
 
     @Override
     @Transactional
     public void updateVideoId(UpdateVideoInAdvertRequestDTO updateVideoInAdvertRequestDTO, String userId) {
         AdvertEntity advertEntity = advertRepo.findById(updateVideoInAdvertRequestDTO.id())
-                .orElseThrow(() -> new NotFoundException("Товар не найден"));
+                .orElseThrow(() -> new NotFoundException("Объявление не найдено"));
 
-        if(!advertEntity.getUserId().equals(userId)){
+        if (!advertEntity.getUserId().equals(userId)) {
             throw new ForbiddenException("Нет доступа к редактированию объявления");
         }
 
-        MediaEntity mediaEntity = mediaRepo.findById(updateVideoInAdvertRequestDTO.videoId())
+        attachVideo(advertEntity, updateVideoInAdvertRequestDTO.videoId(), userId);
+    }
+
+    /** Replaces a child collection's contents in place; a collection that was not sent is kept. */
+    private static <T> void replaceChildren(List<T> current, Consumer<List<T>> setter, List<T> replacement) {
+        if (replacement == null) {
+            return;
+        }
+        if (current == null) {
+            setter.accept(new ArrayList<>(replacement));
+            return;
+        }
+        current.clear();
+        current.addAll(replacement);
+    }
+
+    /**
+     * Links one of the user's own videos to the advert. The video must exist and belong to the same user;
+     * a previously linked video is unlinked (media-service still owns it).
+     */
+    private void attachVideo(AdvertEntity advert, String videoId, String userId) {
+        MediaEntity media = mediaRepo.findById(videoId)
                 .orElseThrow(() -> new NotFoundException("Видео не найдено"));
 
-        if(!mediaEntity.getUserId().equals(userId)){
+        if (!userId.equals(media.getUserId())) {
             throw new ForbiddenException("Нет доступа к редактированию видео");
         }
 
-        mediaEntity.setAdvert(advertEntity);
-        advertEntity.setVideo(mediaEntity);
+        MediaEntity current = advert.getVideo();
+        if (current != null && !current.getId().equals(media.getId())) {
+            current.setAdvert(null);
+        }
+
+        media.setAdvert(advert);
+        advert.setVideo(media);
+        log.info("Video {} linked to advert {}", media.getId(), advert.getId());
     }
 
     private Query term(String field, Object value) {

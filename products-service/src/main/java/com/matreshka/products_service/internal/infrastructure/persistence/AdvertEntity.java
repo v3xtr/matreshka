@@ -269,7 +269,8 @@ public class AdvertEntity {
     @OneToMany(mappedBy = "advert", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PictureEntity> pictures;
 
-    @OneToOne(mappedBy = "advert", cascade = CascadeType.ALL, orphanRemoval = true)
+    // Media rows are replicas owned by media-service; the advert never cascades into them.
+    @OneToOne(mappedBy = "advert")
     private MediaEntity video;
 
     @CreationTimestamp

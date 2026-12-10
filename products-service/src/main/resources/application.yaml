@@ -70,6 +70,8 @@ spring:
           group: products-service-media-delete-group
         advertNotification-out-0:
           destination: auth-notifications-topic
+        mediaDeleteRequest-out-0:
+          destination: media.deleted
       kafka:
         binder:
           brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}

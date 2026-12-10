@@ -7,6 +7,7 @@ import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.util.ObjectBuilder;
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
+import com.matreshka.products_service.delivery.broker.dto.AdvertVideoReleasedEvent;
 import com.matreshka.products_service.delivery.http.dto.AdvertCreateRequestDTO;
 import com.matreshka.products_service.delivery.http.dto.AdvertGetAdvertResponseDTO;
 import com.matreshka.products_service.delivery.http.dto.AdvertSearchRequestDTO;
@@ -153,15 +154,13 @@ class ProductsServiceTest {
     }
 
     @Test
-    void createWrapsPersistenceFailure() {
+    void createPropagatesPersistenceFailure() {
         AdvertCreateRequestDTO dto = mock(AdvertCreateRequestDTO.class);
         AdvertEntity entity = advert(null);
         when(advertEntityMapper.toEntity(dto)).thenReturn(entity);
         when(advertRepo.save(entity)).thenThrow(new IllegalStateException("db down"));
 
-        assertThatThrownBy(() -> service.create("user-1", dto))
-                .isInstanceOf(RuntimeException.class)
-                .hasCauseInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.create("user-1", dto)).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(advertSearchRepo, eventPublisher);
     }
 
@@ -343,5 +342,138 @@ class ProductsServiceTest {
         when(userMapper.toFavoriteAdvertResponseDTO(existing)).thenReturn(dto);
 
         assertThat(service.getFavorites("user-1")).containsExactly(dto);
+    }
+
+    @Test
+    void createWithOwnVideoLinksIt() {
+        AdvertCreateRequestDTO dto = mock(AdvertCreateRequestDTO.class);
+        when(dto.videoId()).thenReturn("m1");
+        AdvertEntity entity = advert(null);
+        MediaEntity media = MediaEntity.builder().id("m1").userId("user-1").build();
+        when(advertEntityMapper.toEntity(dto)).thenReturn(entity);
+        when(advertRepo.save(entity)).thenReturn(entity);
+        when(mediaRepo.findById("m1")).thenReturn(Optional.of(media));
+
+        service.create("user-1", dto);
+
+        assertThat(entity.getVideo()).isSameAs(media);
+        assertThat(media.getAdvert()).isSameAs(entity);
+    }
+
+    @Test
+    void createWithSomeoneElsesVideoIsForbidden() {
+        AdvertCreateRequestDTO dto = mock(AdvertCreateRequestDTO.class);
+        when(dto.videoId()).thenReturn("m1");
+        AdvertEntity entity = advert(null);
+        when(advertEntityMapper.toEntity(dto)).thenReturn(entity);
+        when(advertRepo.save(entity)).thenReturn(entity);
+        when(mediaRepo.findById("m1")).thenReturn(Optional.of(MediaEntity.builder().id("m1").userId("victim").build()));
+
+        assertThatThrownBy(() -> service.create("user-1", dto)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(advertSearchRepo, eventPublisher);
+    }
+
+    @Test
+    void updateWithSomeoneElsesVideoIsForbiddenAndNothingIsSaved() {
+        AdvertUpdateRequestDTO dto = mock(AdvertUpdateRequestDTO.class);
+        when(dto.id()).thenReturn(id.toString());
+        when(dto.videoId()).thenReturn("m2");
+        when(advertRepo.findById(id)).thenReturn(Optional.of(advert("user-1")));
+        MediaEntity victimsVideo = MediaEntity.builder().id("m2").userId("victim").build();
+        when(mediaRepo.findById("m2")).thenReturn(Optional.of(victimsVideo));
+
+        assertThatThrownBy(() -> service.update(dto, "user-1")).isInstanceOf(ForbiddenException.class);
+        assertThat(victimsVideo.getAdvert()).isNull();
+        verify(advertRepo, never()).save(any());
+    }
+
+    @Test
+    void updateWithoutVideoIdKeepsTheLinkedVideo() {
+        AdvertUpdateRequestDTO dto = mock(AdvertUpdateRequestDTO.class);
+        when(dto.id()).thenReturn(id.toString());
+        AdvertEntity existing = advert("user-1");
+        MediaEntity video = MediaEntity.builder().id("m1").userId("user-1").advert(existing).build();
+        existing.setVideo(video);
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+
+        service.update(dto, "user-1");
+
+        assertThat(existing.getVideo()).isSameAs(video);
+        verifyNoInteractions(mediaRepo);
+    }
+
+    @Test
+    void linkingAnotherVideoUnlinksThePreviousOne() {
+        AdvertEntity existing = advert("owner");
+        MediaEntity previous = MediaEntity.builder().id("m0").userId("owner").advert(existing).build();
+        existing.setVideo(previous);
+        MediaEntity next = MediaEntity.builder().id("m1").userId("owner").build();
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(mediaRepo.findById("m1")).thenReturn(Optional.of(next));
+
+        service.updateVideoId(new UpdateVideoInAdvertRequestDTO(id, "m1"), "owner");
+
+        assertThat(previous.getAdvert()).isNull();
+        assertThat(existing.getVideo()).isSameAs(next);
+    }
+
+    @Test
+    void deletingAnAdvertWithVideoReleasesTheVideo() throws IOException {
+        AdvertEntity existing = advert("user-1");
+        UUID videoId = UUID.randomUUID();
+        existing.setVideo(MediaEntity.builder().id(videoId.toString()).userId("user-1").advert(existing).build());
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(elasticsearchClient.delete(anyDelete())).thenReturn(mock(DeleteResponse.class));
+
+        service.delete(id, "user-1");
+
+        verify(eventPublisher).publishEvent(new AdvertVideoReleasedEvent(videoId));
+    }
+
+    @Test
+    void updateReplacesPicturesInPlaceSoHibernateKeepsTheCollection() {
+        AdvertUpdateRequestDTO dto = mock(AdvertUpdateRequestDTO.class);
+        when(dto.id()).thenReturn(id.toString());
+        AdvertEntity existing = advert("user-1");
+        List<PictureEntity> managedPictures = new ArrayList<>(List.of(new PictureEntity()));
+        existing.setPictures(managedPictures);
+        PictureEntity replacement = new PictureEntity();
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(advertEntityMapper.mapPictures(any())).thenReturn(List.of(replacement));
+
+        service.update(dto, "user-1");
+
+        assertThat(existing.getPictures()).isSameAs(managedPictures).containsExactly(replacement);
+        assertThat(replacement.getAdvert()).isSameAs(existing);
+    }
+
+    @Test
+    void updateWithoutPicturesKeepsThem() {
+        AdvertUpdateRequestDTO dto = mock(AdvertUpdateRequestDTO.class);
+        when(dto.id()).thenReturn(id.toString());
+        AdvertEntity existing = advert("user-1");
+        PictureEntity picture = new PictureEntity();
+        existing.setPictures(new ArrayList<>(List.of(picture)));
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(dto.pictures()).thenReturn(null);
+        when(advertEntityMapper.mapPictures(null)).thenReturn(null);
+
+        service.update(dto, "user-1");
+
+        assertThat(existing.getPictures()).containsExactly(picture);
+    }
+
+    @Test
+    void deleteUnlinksTheVideoBeforeDeletingTheAdvert() throws IOException {
+        AdvertEntity existing = advert("user-1");
+        MediaEntity video = MediaEntity.builder().id(UUID.randomUUID().toString()).userId("user-1").advert(existing).build();
+        existing.setVideo(video);
+        when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
+        when(elasticsearchClient.delete(anyDelete())).thenReturn(mock(DeleteResponse.class));
+
+        service.delete(id, "user-1");
+
+        assertThat(video.getAdvert()).isNull();
+        assertThat(existing.getVideo()).isNull();
     }
 }

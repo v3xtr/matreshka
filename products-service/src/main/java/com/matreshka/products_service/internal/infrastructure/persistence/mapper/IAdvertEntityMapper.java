@@ -18,14 +18,16 @@ public interface IAdvertEntityMapper {
     @Mapping(target = "pictures", expression = "java(mapPictures(dto.pictures()))")
     @Mapping(target = "services", expression = "java(mapServices(dto.services()))")
     @Mapping(target = "workSchedule", expression = "java(mapWorkSchedule(dto.workSchedule()))")
-    @Mapping(target = "video", expression = "java(mapVideoIdToEntity(dto.videoId()))")
+    @Mapping(target = "video", ignore = true)
     AdvertEntity toEntity(AdvertCreateRequestDTO dto);
 
+    // Child collections are orphan-removal collections: Hibernate requires them to be changed in place,
+    // so ProductsService replaces their contents instead of the mapper replacing the lists.
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "pictures", expression = "java(mapPictures(dto.pictures()))")
-    @Mapping(target = "services", expression = "java(mapServices(dto.services()))")
-    @Mapping(target = "workSchedule", expression = "java(mapWorkSchedule(dto.workSchedule()))")
-    @Mapping(target = "video", expression = "java(mapVideoIdToEntity(dto.videoId()))")
+    @Mapping(target = "pictures", ignore = true)
+    @Mapping(target = "services", ignore = true)
+    @Mapping(target = "workSchedule", ignore = true)
+    @Mapping(target = "video", ignore = true)
     void toEntity(AdvertUpdateRequestDTO dto, @MappingTarget AdvertEntity existing);
 
     default List<PictureEntity> mapPictures(List<AdvertCreateRequestDTO.PictureDTO> pictureDTOs) {
@@ -57,11 +59,6 @@ public interface IAdvertEntityMapper {
                         .is24h(dto.is24h())
                         .build())
                 .toList();
-    }
-
-    default MediaEntity mapVideoIdToEntity(String videoId) {
-        if (videoId == null || videoId.isBlank()) return null;
-        return MediaEntity.builder().id(videoId).build();
     }
 
     @Mapping(target = "id", expression = "java(entity.getId() != null ? entity.getId().toString() : null)")

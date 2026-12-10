@@ -1,5 +1,7 @@
 package com.matreshka.products_service.delivery.http;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import com.matreshka.products_service.delivery.http.dto.UpdateVideoInAdvertRequestDTO;
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.internal.infrastructure.exception.ForbiddenException;
 import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
@@ -166,5 +168,25 @@ class ProductsControllerTest {
         mvc.perform(post("/api/adverts").contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Неподдерживаемый формат данных"));
+    }
+
+    @Test
+    void patchReadsVideoLinkFromJsonBody() throws Exception {
+        mvc.perform(patch("/api/adverts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"" + id + "\",\"videoId\":\"m1\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(productsService).updateVideoId(new UpdateVideoInAdvertRequestDTO(id, "m1"), "user-1");
+    }
+
+    @Test
+    void patchWithoutVideoIdIsBadRequest() throws Exception {
+        mvc.perform(patch("/api/adverts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"" + id + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(productsService);
     }
 }
