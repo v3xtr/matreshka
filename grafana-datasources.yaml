@@ -16,6 +16,22 @@ data:
         url: http://prometheus-server.monitoring.svc.cluster.local
         jsonData:
           timeInterval: 30s
+      # Logs for alert rules (grafana-alerting.yaml uses uid "loki"). Every service logs "[traceId,spanId,userId]";
+      # the derived field turns the trace id into a link to the whole request in Zipkin.
+      # Datasource files expand $ENV vars, so "$$" keeps Grafana's ${__value.raw} literal.
+      - name: Matreshka Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.monitoring.svc.cluster.local:3100
+        jsonData:
+          maxLines: 1000
+          derivedFields:
+            - name: traceId
+              matcherRegex: '\[([0-9a-f]{32}|[0-9a-f]{16}),'
+              url: '$${__value.raw}'
+              datasourceUid: zipkin
+              urlDisplayLabel: View trace in Zipkin
       - name: Zipkin
         uid: zipkin
         type: zipkin

@@ -158,6 +158,17 @@ spec:
                 secretKeyRef:
                   key: admin-password
                   name: monitoring-stack-grafana
+            # Telegram contact point for alerts (grafana-alerting.yaml); created by create-secrets.sh.
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: bot-token
+                  name: grafana-telegram
+            - name: TELEGRAM_CHAT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: chat-id
+                  name: grafana-telegram
             - name: GF_PATHS_DATA
               value: /var/lib/grafana/
             - name: GF_PATHS_LOGS
@@ -235,6 +246,9 @@ spec:
               subPath: provider.yaml
             - mountPath: /etc/grafana/provisioning/datasources
               name: sc-datasources-volume
+            - mountPath: /etc/grafana/provisioning/alerting
+              name: grafana-alerting
+              readOnly: true
       dnsPolicy: ClusterFirst
       enableServiceLinks: true
       restartPolicy: Always
@@ -265,6 +279,9 @@ spec:
           name: sc-dashboard-provider
         - emptyDir: {}
           name: sc-datasources-volume
+        - configMap:
+            name: grafana-alerting
+          name: grafana-alerting
 status:
   availableReplicas: 1
   conditions:

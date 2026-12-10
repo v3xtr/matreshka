@@ -476,4 +476,26 @@ class ProductsServiceTest {
         assertThat(video.getAdvert()).isNull();
         assertThat(existing.getVideo()).isNull();
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchWithoutTakeUsesDefaultPageAndHugeTakeIsCapped() throws IOException {
+        when(elasticsearchClient.search(any(Function.class), eq(AdvertDocument.class)))
+                .thenReturn(SearchResponse.of(r -> r
+                        .took(1)
+                        .timedOut(false)
+                        .shards(sh -> sh.total(1).successful(1).failed(0))
+                        .hits(h -> h.hits(List.of()))));
+        AdvertSearchRequestDTO noTake = mock(AdvertSearchRequestDTO.class);
+        AdvertSearchRequestDTO hugeTake = mock(AdvertSearchRequestDTO.class);
+        when(hugeTake.take()).thenReturn(1_000_000);
+
+        service.search(noTake);
+        service.search(hugeTake);
+
+        ArgumentCaptor<Function<SearchRequest.Builder, ObjectBuilder<SearchRequest>>> fn = ArgumentCaptor.forClass(Function.class);
+        verify(elasticsearchClient, times(2)).search(fn.capture(), eq(AdvertDocument.class));
+        assertThat(fn.getAllValues().get(0).apply(new SearchRequest.Builder()).build().size()).isEqualTo(10);
+        assertThat(fn.getAllValues().get(1).apply(new SearchRequest.Builder()).build().size()).isEqualTo(100);
+    }
 }

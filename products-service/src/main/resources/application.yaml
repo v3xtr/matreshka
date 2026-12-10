@@ -111,6 +111,11 @@ springdoc:
     url: /v3/api-docs
 
 management:
+  metrics:
+    distribution:
+      # Latency buckets so p95 and "share of slow requests" can be computed and alerted on.
+      slo:
+        http.server.requests: 100ms,300ms,500ms,1s,2s,5s
   endpoints:
     web:
       exposure:
