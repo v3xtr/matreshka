@@ -29,21 +29,21 @@ public class AuthControllerAdvice {
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequestException(BadRequestException e) {
-        log.error("Bad request exception: {}", e.getMessage());
+        log.warn("Bad request exception: {}", e.getMessage());
 
         return error(HttpStatus.BAD_REQUEST, e.getMessage(), "BAD_REQUEST");
     }
 
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleUserNotFoundException(UserNotFoundException e) {
-        log.error("User not found exception: {}", e.getMessage());
+        log.warn("User not found exception: {}", e.getMessage());
 
         return error(HttpStatus.NOT_FOUND, e.getMessage(), "USER_NOT_FOUND");
     }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflictException(ConflictException e) {
-        log.error("Conflict exception: {}", e.getMessage());
+        log.warn("Conflict exception: {}", e.getMessage());
 
         return error(HttpStatus.CONFLICT, e.getMessage(), "CONFLICT");
     }
@@ -57,7 +57,7 @@ public class AuthControllerAdvice {
 
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ErrorResponse> handleUnauthorizedException(UnauthorizedException e) {
-        log.error("Unauthorized exception: {}", e.getMessage());
+        log.warn("Unauthorized exception: {}", e.getMessage());
 
         return error(HttpStatus.UNAUTHORIZED, e.getMessage(), "SESSION_EXPIRED");
     }
@@ -85,7 +85,7 @@ public class AuthControllerAdvice {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException e) {
-        log.error("Illegal argument exception: {}", e.getMessage());
+        log.warn("Illegal argument exception: {}", e.getMessage());
 
         return error(HttpStatus.BAD_REQUEST, "Некорректный запрос", "ILLEGAL_ARGUMENT");
     }
