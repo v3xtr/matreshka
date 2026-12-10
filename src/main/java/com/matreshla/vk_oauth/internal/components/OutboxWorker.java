@@ -46,7 +46,7 @@ public class OutboxWorker {
 
                 log.info("Event {} sent", entity.getId());
             } catch (Exception e) {
-                log.error("Critical error while sending event {}: {}", entity.getId(), e.getMessage());
+                log.error("Failed to publish outbox event {}, will retry", entity.getId(), e);
             }
         }
     }
