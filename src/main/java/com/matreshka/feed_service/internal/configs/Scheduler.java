@@ -59,9 +59,9 @@ public class Scheduler {
                         redisTemplate.delete(key);
                     }
                 } catch (IllegalArgumentException e) {
-                    log.error("Invalid UUID in Redis key {}: {}", key, videoIdStr);
+                    log.warn("Invalid UUID in Redis key {}: {}", key, videoIdStr);
                 } catch (Exception e) {
-                    log.error("Failed to sync metric for key {}: {}", key, e.getMessage());
+                    log.error("Failed to sync metric for key {}", key, e);
                 }
             } else {
                 redisTemplate.delete(key);
