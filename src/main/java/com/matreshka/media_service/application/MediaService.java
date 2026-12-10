@@ -120,6 +120,8 @@ public class MediaService implements IMediaService {
                     .toList();
 
             List<MediaEntity> saved = mediaRepo.saveAll(mediaEntities);
+            log.info("User {} registered {} media item(s): {}", userId, saved.size(),
+                    saved.stream().map(media -> media.getId() + " (" + media.getStatus() + ")").toList());
             return saved.stream().map(mediaMapper::toResponseDTO).toList();
         } catch (Exception e) {
             log.error("DB Error: {}", e.getMessage(), e);
@@ -146,6 +148,7 @@ public class MediaService implements IMediaService {
                     throw new ForbiddenException("Доступ запрещён");
                 });
         mediaRepo.deleteByS3Key(s3Key);
+        log.info("User {} deleted media {}", userId, s3Key);
     }
 
     @Override
