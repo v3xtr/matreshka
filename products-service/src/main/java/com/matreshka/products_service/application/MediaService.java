@@ -28,7 +28,10 @@ public class MediaService implements IMediaService {
     private final IMediaMapper mediaMapper;
 
     @Override
+    @Transactional
     public void processMedia(MediaEvent event) {
+        AdvertEntity advert = StringUtils.hasText(event.advertId()) ? findAdvert(parseAdvertId(event.advertId())) : null;
+
         MediaEntity media = mediaRepo.findById(event.id())
                 .orElseGet(() -> mediaMapper.toMediaEntity(event));
 
@@ -37,22 +40,39 @@ public class MediaService implements IMediaService {
         media.setType(event.type());
         media.setPublishedAt(Optional.ofNullable(event.publishedAt()).orElseGet(LocalDateTime::now));
 
-        if (StringUtils.hasText(event.advertId())) {
-            UUID advertId;
-            try {
-                advertId = UUID.fromString(event.advertId());
-            } catch (IllegalArgumentException e) {
-                log.error("[MediaService] Invalid productId in MediaEvent: {}", event.advertId(), e);
-                throw new NotFoundException("Некорректный id объявления: " + event.advertId());
-            }
+        // Save first: a video seen for the first time must be persistent before the advert may reference it.
+        MediaEntity saved = mediaRepo.save(media);
 
-            AdvertEntity advert = advertRepo.findById(advertId)
-                    .orElseThrow(() -> new NotFoundException("Товар не найден: " + advertId));
-
-            media.setAdvert(advert);
+        if (advert != null) {
+            linkToAdvert(saved, advert);
         }
 
-        mediaRepo.save(media);
+        log.info("Processed media {} for advert {}", saved.getId(), event.advertId());
+    }
+
+    private AdvertEntity findAdvert(UUID advertId) {
+        return advertRepo.findById(advertId)
+                .orElseThrow(() -> new NotFoundException("Товар не найден: " + advertId));
+    }
+
+    /** An advert has one video: a newly processed video replaces the previous one. */
+    private static void linkToAdvert(MediaEntity media, AdvertEntity advert) {
+        MediaEntity current = advert.getVideo();
+        if (current != null && !current.getId().equals(media.getId())) {
+            current.setAdvert(null);
+            log.info("Video {} replaced by {} on advert {}", current.getId(), media.getId(), advert.getId());
+        }
+        media.setAdvert(advert);
+        advert.setVideo(media);
+    }
+
+    private static UUID parseAdvertId(String advertId) {
+        try {
+            return UUID.fromString(advertId);
+        } catch (IllegalArgumentException e) {
+            log.error("[MediaService] Invalid advert id in MediaEvent: {}", advertId, e);
+            throw new NotFoundException("Некорректный id объявления: " + advertId);
+        }
     }
 
     @Override
