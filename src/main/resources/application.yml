@@ -117,13 +117,7 @@ logging:
   pattern:
     correlation: "[%X{traceId:-},%X{spanId:-},%X{userId:-}] "
   level:
-    org.springframework.web: DEBUG
-    org.elasticsearch.client: DEBUG
-    co.elastic.clients: DEBUG
-    org.springframework.kafka: DEBUG
-    org.springframework.cloud.stream: DEBUG
-    org.springframework.messaging: DEBUG
-    com.matreshka.feed_service.application.VideoService: DEBUG
+    root: INFO
 
 management:
   metrics:
