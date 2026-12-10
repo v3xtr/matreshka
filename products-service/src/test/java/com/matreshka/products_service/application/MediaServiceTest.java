@@ -1,5 +1,7 @@
 package com.matreshka.products_service.application;
 
+import static org.mockito.Mockito.lenient;
+import org.junit.jupiter.api.BeforeEach;
 import com.matreshka.products_service.delivery.broker.dto.MediaEvent;
 import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import com.matreshka.products_service.internal.infrastructure.persistence.AdvertEntity;
@@ -29,6 +31,11 @@ class MediaServiceTest {
     @Mock IAdvertRepo advertRepo;
     @Mock IMediaMapper mediaMapper;
     @InjectMocks MediaService service;
+
+    @BeforeEach
+    void saveReturnsTheEntity() {
+        lenient().when(mediaRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     private final LocalDateTime publishedAt = LocalDateTime.now();
 
@@ -71,8 +78,6 @@ class MediaServiceTest {
 
     @Test
     void invalidAdvertIdIsRejectedWithoutSaving() {
-        when(mediaRepo.findById("m1")).thenReturn(Optional.of(new MediaEntity()));
-
         assertThatThrownBy(() -> service.processMedia(event("not-a-uuid"))).isInstanceOf(NotFoundException.class);
         verify(mediaRepo, never()).save(any());
     }
@@ -80,7 +85,6 @@ class MediaServiceTest {
     @Test
     void unknownAdvertIsRejectedWithoutSaving() {
         UUID advertId = UUID.randomUUID();
-        when(mediaRepo.findById("m1")).thenReturn(Optional.of(new MediaEntity()));
         when(advertRepo.findById(advertId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.processMedia(event(advertId.toString()))).isInstanceOf(NotFoundException.class);
@@ -92,5 +96,23 @@ class MediaServiceTest {
         service.deleteMedia("media-1");
 
         verify(mediaRepo).deleteMediaById("media-1");
+    }
+
+    @Test
+    void processedVideoReplacesThePreviousVideoOfTheAdvert() {
+        AdvertEntity advert = new AdvertEntity();
+        advert.setId(UUID.randomUUID());
+        MediaEntity previous = MediaEntity.builder().id("old").userId("u1").advert(advert).build();
+        advert.setVideo(previous);
+        MediaEntity next = MediaEntity.builder().id("new").userId("u1").build();
+        when(mediaRepo.findById("new")).thenReturn(Optional.of(next));
+        when(advertRepo.findById(advert.getId())).thenReturn(Optional.of(advert));
+
+        service.processMedia(new MediaEvent("new", null, null, null, "cdn", null, "VIDEOS", "video/mp4", "u1",
+                advert.getId().toString(), null, null));
+
+        assertThat(previous.getAdvert()).isNull();
+        assertThat(next.getAdvert()).isSameAs(advert);
+        assertThat(advert.getVideo()).isSameAs(next);
     }
 }
