@@ -269,7 +269,7 @@ public class AdvertEntity {
     @OneToMany(mappedBy = "advert", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PictureEntity> pictures;
 
-    @OneToOne(mappedBy = "advert", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToOne(mappedBy = "advert")
     private MediaEntity video;
 
     @CreationTimestamp

@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,7 +33,6 @@ public class ProductsController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("message", "Объявление создано"));
     }
 
-    @PreAuthorize("#userId == authentication.principal")
     @PutMapping
     public ResponseEntity<AdvertUpdateRequestDTO> update(
             @Valid @RequestBody AdvertUpdateRequestDTO advertUpdateRequestDTO,
@@ -75,10 +73,9 @@ public class ProductsController {
         return ResponseEntity.status(HttpStatus.OK).body(adverts);
     }
 
-    @PreAuthorize("#userId == authentication.principal")
     @PatchMapping
     public ResponseEntity<Void> updateAdvertVideo(
-            UpdateVideoInAdvertRequestDTO updateVideoInAdvertRequestDTO,
+            @Valid @RequestBody UpdateVideoInAdvertRequestDTO updateVideoInAdvertRequestDTO,
             @AuthenticationPrincipal String userId
     ) {
         productsService.updateVideoId(updateVideoInAdvertRequestDTO, userId);
