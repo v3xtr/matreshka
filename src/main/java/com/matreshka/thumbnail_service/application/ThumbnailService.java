@@ -41,7 +41,7 @@ public class ThumbnailService implements IThumbnailService {
 
             log.info("Thumbnail created: {}", outputPath);
         } catch (Exception e) {
-            log.error("FFmpeg failed: {}", e.getMessage());
+            log.error("FFmpeg failed to create thumbnail {}", outputPath, e);
             throw new RuntimeException("Failed to generate thumbnail", e);
         }
     }
