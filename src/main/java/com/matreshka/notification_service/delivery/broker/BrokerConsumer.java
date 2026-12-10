@@ -21,7 +21,7 @@ public class BrokerConsumer implements IBrokerConsumer {
     @Bean
     public Consumer<ChatNotificationEvent> consumeChatMessages() {
         return event -> {
-            log.info("[Notification Service consumeChatMessages]: Received notification event: {}", event);
+            log.info("[Notification Service consumeChatMessages]: Received chat notification {} for user {}", event.id(), event.receiverId());
             notificationService.saveNotification(event);
             notificationService.sendPush(event.senderId(), event.receiverId(), event.message());
         };
@@ -30,7 +30,7 @@ public class BrokerConsumer implements IBrokerConsumer {
     @Bean
     public Consumer<AuthNotificationEvent> consumeAuthMessage(){
         return event -> {
-            log.info("[Notification Service consumeAuthMessage]: Reveived notification event: {}", event);
+            log.info("[Notification Service consumeAuthMessage]: Received notification {} for user {}", event.id(), event.receiverId());
             notificationService.saveNotification(event);
         };
     }
