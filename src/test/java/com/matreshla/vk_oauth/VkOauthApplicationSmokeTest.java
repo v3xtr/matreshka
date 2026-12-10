@@ -57,7 +57,7 @@ class VkOauthApplicationSmokeTest {
 
     @Test
     void contextStartsAgainstRealInfrastructure() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("7");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
         assertThat(userRepo.findByVkId("missing")).isEmpty();
 
         tokenCacheRepo.save("smoke", "token", Duration.ofMinutes(1));
