@@ -79,6 +79,10 @@ server:
     include-binding-errors: never
 
 management:
+  health:
+    # SMTP is an external, non-critical dependency: an email outage must not take the service out of rotation.
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
