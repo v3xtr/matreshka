@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -64,7 +65,7 @@ class ChatControllerTest {
     @Test
     void createRoomReturns201WithRoomId() throws Exception {
         authenticateAs("a");
-        CreateRoomRequestDTO request = new CreateRoomRequestDTO("a", "b", "11111111-1111-1111-1111-111111111111");
+        CreateRoomRequestDTO request = new CreateRoomRequestDTO("a", "b", UUID.fromString("11111111-1111-1111-1111-111111111111"));
         when(chatService.getOrCreateRoom(request, "a")).thenReturn("a:b");
 
         mockMvc.perform(post("/api/chat/get-or-create-room")
@@ -96,7 +97,7 @@ class ChatControllerTest {
         mockMvc.perform(post("/api/chat/get-or-create-room")
                         .cookie(authCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userA\":\"a\",\"userB\":\"a\",\"productId\":\"x\"}"))
+                        .content("{\"userA\":\"a\",\"userB\":\"a\",\"productId\":\"11111111-1111-1111-1111-111111111111\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("self"))
                 .andExpect(jsonPath("$.traceId").doesNotExist())
@@ -199,5 +200,18 @@ class ChatControllerTest {
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(response.getContentType()).isEqualTo("application/json;charset=UTF-8");
         assertThat(response.getContentAsString()).isEqualTo("{\"message\":\"Доступ запрещён\"}");
+    }
+
+    @Test
+    void createRoomWithMalformedProductIdIsBadRequest() throws Exception {
+        authenticateAs("a");
+
+        mockMvc.perform(post("/api/chat/get-or-create-room")
+                        .cookie(authCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userA\":\"a\",\"userB\":\"b\",\"productId\":\"None\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(chatService);
     }
 }

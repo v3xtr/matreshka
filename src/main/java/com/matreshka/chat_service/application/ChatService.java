@@ -13,15 +13,12 @@ import com.matreshka.chat_service.internal.infrastructure.persistence.*;
 import com.matreshka.chat_service.internal.repo.IMessageRepo;
 import com.matreshka.chat_service.internal.repo.IRoomRepo;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class ChatService implements IChatService {
 
     private final IMessageRepo messageRepository;
@@ -47,7 +44,7 @@ public class ChatService implements IChatService {
                     RoomDocument room = new RoomDocument();
                     room.setId(roomId);
                     room.setParticipants(List.of(request.userA(), request.userB()));
-                    room.setProductId(UUID.fromString(request.productId()));
+                    room.setProductId(request.productId());
                     return roomRepository.save(room).getId();
                 });
     }
@@ -86,8 +83,11 @@ public class ChatService implements IChatService {
                 .findByIdAndRoomId(messageId, room.getId())
                 .orElseThrow(() -> new NotFoundException("Сообщение не найдено"));
 
-        message.setIsRead(true);
+        if (userId.equals(message.getSenderId())) {
+            return;
+        }
 
+        message.setIsRead(true);
         messageRepository.save(message);
     }
 
@@ -128,7 +128,6 @@ public class ChatService implements IChatService {
                 .orElse(false);
     }
 
-    /** Loads the room by any spelling of its id and checks that the user is one of its participants. */
     private RoomDocument findRoomOf(String roomId, String userId) {
         RoomDocument room = roomRepository.findById(RoomIds.canonical(roomId))
                 .orElseThrow(() -> new NotFoundException("Комната не найдена"));
