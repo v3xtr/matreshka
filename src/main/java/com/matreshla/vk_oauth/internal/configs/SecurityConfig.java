@@ -41,6 +41,8 @@ public class SecurityConfig {
                                 "/favicon.ico",
                                 "/error",
                                 "/actuator/health",
+                                "/actuator/health/liveness",
+                                "/actuator/health/readiness",
                                 "/actuator/prometheus",
                                 "/actuator/metrics"
                         ).permitAll()
