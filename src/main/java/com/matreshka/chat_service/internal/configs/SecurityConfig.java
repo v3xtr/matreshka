@@ -55,6 +55,8 @@ public class SecurityConfig {
                                 "/webjars/**",
                                 "/favicon.ico",
                                 "/actuator/health",
+                                "/actuator/health/liveness",
+                                "/actuator/health/readiness",
                                 "/actuator/prometheus",
                                 "/actuator/metrics"
                         ).permitAll()
