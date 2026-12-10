@@ -269,4 +269,23 @@ class ProfileServiceTest {
                 .hasMessage("Некорректный тип профиля");
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void updateEmployeeWithMalformedIdIsBadRequest() {
+        EmployeeUpdateRequestDTO dto = new EmployeeUpdateRequestDTO("abc", null, null, null);
+
+        assertThatThrownBy(() -> profileService.updateEmployee("u1", dto))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Некорректный идентификатор сотрудника");
+        verifyNoInteractions(employeeRepo);
+    }
+
+    @Test
+    void missingUserIsReportedInRussian() {
+        when(userRepository.findById("u1")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> profileService.addEmployee("u1", new EmployeeRequestDTO("Petr", ROLE.COMPANY, "lead")))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Пользователь не найден");
+    }
 }

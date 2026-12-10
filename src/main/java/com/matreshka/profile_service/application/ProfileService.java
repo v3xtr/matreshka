@@ -66,6 +66,7 @@ public class ProfileService implements IProfileService {
         if (isSet(dto.avatarUrl())) user.setAvatarUrl(dto.avatarUrl().get());
 
         UserEntity savedUser = userRepository.save(user);
+        log.info("Profile of user {} updated", userId);
 
         return userMapper.toEvent(savedUser);
     }
@@ -77,7 +78,7 @@ public class ProfileService implements IProfileService {
     @Override
     public UserResponseDTO getProfile(String targetUserId, String currentUserId) {
         UserEntity user = userRepository.findWithEmployeesById(targetUserId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
         boolean editable = Objects.equals(targetUserId, currentUserId);
 
@@ -111,19 +112,20 @@ public class ProfileService implements IProfileService {
     @Override
     public void addEmployee(String userId, EmployeeRequestDTO dto) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
         EmployeeEntity employee = employeeMapper.toEntity(dto);
 
         employee.setUserEntity(userEntity);
 
         employeeRepo.save(employee);
+        log.info("User {} added employee {}", userId, employee.getId());
     }
 
     @Override
     @Transactional
     public void updateEmployee(String userId, EmployeeUpdateRequestDTO dto) {
-        EmployeeEntity existingEmployee = employeeRepo.findById(Long.parseLong(dto.id()))
+        EmployeeEntity existingEmployee = employeeRepo.findById(parseEmployeeId(dto.id()))
                 .orElseThrow(() -> new NotFoundException("Сотрудник не найден"));
 
         if (!existingEmployee.getUserEntity().getId().equals(userId)) {
@@ -133,6 +135,15 @@ public class ProfileService implements IProfileService {
         if (isSet(dto.name())) existingEmployee.setName(dto.name().get());
         if (isSet(dto.role())) existingEmployee.setRole(dto.role().get());
         if (isSet(dto.position())) existingEmployee.setPosition(dto.position().get());
+        log.info("User {} updated employee {}", userId, existingEmployee.getId());
+    }
+
+    private static Long parseEmployeeId(String id) {
+        try {
+            return Long.parseLong(id);
+        } catch (NumberFormatException e) {
+            throw new BadRequestException("Некорректный идентификатор сотрудника");
+        }
     }
 
     private static ROLE parseRole(String type) {
