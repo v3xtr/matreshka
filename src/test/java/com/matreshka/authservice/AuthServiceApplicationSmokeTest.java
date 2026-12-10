@@ -63,7 +63,7 @@ class AuthServiceApplicationSmokeTest {
 
     @Test
     void contextStartsAgainstRealInfrastructure() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("3");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
         assertThat(userRepository.findByEmailIgnoreCase("missing@example.com")).isEmpty();
 
         authCacheRepository.saveRefreshToken("smoke", "token");

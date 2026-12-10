@@ -105,6 +105,9 @@ jwt:
     refresh:  ${JWT_REFRESH_TOKEN_SECRET}
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
