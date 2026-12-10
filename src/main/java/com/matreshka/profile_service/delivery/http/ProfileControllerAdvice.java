@@ -22,19 +22,19 @@ public class ProfileControllerAdvice {
 
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ErrorResponse> handleForbiddenException(ForbiddenException e) {
-        log.error("Forbidden exception: {}", e.getMessage());
+        log.warn("Forbidden exception: {}", e.getMessage());
         return error(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequestException(BadRequestException e) {
-        log.error("Bad request exception: {}", e.getMessage());
+        log.warn("Bad request exception: {}", e.getMessage());
         return error(HttpStatus.BAD_REQUEST, "Некорректный запрос");
     }
 
     @ExceptionHandler(TypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatchException(TypeMismatchException e) {
-        log.error("Type mismatch exception: {}", e.getMessage());
+        log.warn("Type mismatch exception: {}", e.getMessage());
         return error(HttpStatus.BAD_REQUEST, "Некорректный запрос");
     }
 
@@ -47,25 +47,25 @@ public class ProfileControllerAdvice {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleNotReadableException(HttpMessageNotReadableException e) {
-        log.error("Malformed request: {}", e.getMessage());
+        log.warn("Malformed request: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse("Некорректный формат запроса"));
     }
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
-        log.error("Not found exception: {}", e.getMessage());
+        log.warn("Not found exception: {}", e.getMessage());
         return error(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleEntityNotFoundException(EntityNotFoundException e) {
-        log.error("Entity not found exception: {}", e.getMessage());
+        log.warn("Entity not found exception: {}", e.getMessage());
         return error(HttpStatus.NOT_FOUND, "Не найдено");
     }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflictException(ConflictException e) {
-        log.error("Conflict exception: {}", e.getMessage());
+        log.warn("Conflict exception: {}", e.getMessage());
         return error(HttpStatus.CONFLICT, e.getMessage());
     }
 
@@ -73,7 +73,7 @@ public class ProfileControllerAdvice {
     public ResponseEntity<ErrorResponse> handleException(Exception e) {
         if (e instanceof org.springframework.web.ErrorResponse errorResponse) {
             int status = errorResponse.getStatusCode().value();
-            log.error("Request rejected with status {}: {}", status, e.getMessage());
+            log.warn("Request rejected with status {}: {}", status, e.getMessage());
             return ResponseEntity.status(status).body(new ErrorResponse(messageFor(status)));
         }
         log.error("Unexpected exception: {}", e.getMessage(), e);
@@ -82,7 +82,7 @@ public class ProfileControllerAdvice {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException e) {
-        log.error("Access denied exception: {}", e.getMessage());
+        log.warn("Access denied exception: {}", e.getMessage());
         return error(HttpStatus.FORBIDDEN, "Доступ запрещён");
     }
 
