@@ -27,7 +27,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<UserRegisteredEvent> consumeUser(){
         return userRegisteredEvent -> {
-            log.info("Received user event: {}", userRegisteredEvent);
+            log.info("Received user created event for user {}", userRegisteredEvent.id());
             userService.processUser(userRegisteredEvent);
         };
     }
@@ -35,10 +35,10 @@ public class BrokerConsumer {
     @Bean
     public Consumer<String> mediaProcessorResult() {
         return payload -> {
-            log.info("Received media processor result payload: {}", payload);
+            log.info("Received media processor result, payload length: {}", payload.length());
             try {
                 MediaEvent mediaEvent = parsePayload(payload, MediaEvent.class);
-                log.info("Successfully parsed MediaEvent: {}", mediaEvent);
+                log.info("Parsed media processor result for media {}", mediaEvent.id());
 
                 videoService.processMedia(mediaEvent);
             } catch (Exception e) {
