@@ -88,8 +88,7 @@ logging:
   pattern:
     correlation: "[%X{traceId:-},%X{spanId:-},%X{userId:-}] "
   level:
-    org.springframework.security: DEBUG
-    org.springframework.web.socket: DEBUG
+    root: INFO
 
 management:
   metrics:
