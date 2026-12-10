@@ -86,6 +86,7 @@ public class AuthService implements AuthUseCase {
         saveRefreshToken(savedUser.getId(), tokens.get("refreshToken"));
 
         RegisterUserResponse responseDto = userMapper.toRegisterUserResponse(savedUser);
+        log.info("[AUTH-SERVICE] User {} registered", savedUser.getId());
 
         return new AuthenticationResult<>(responseDto, tokens.get("accessToken"), tokens.get("refreshToken"));
     }
@@ -109,6 +110,7 @@ public class AuthService implements AuthUseCase {
         saveRefreshToken(userEntity.getId(), tokens.get("refreshToken"));
 
         LoginUserResponse responseDto = userMapper.toLoginUserResponse(userEntity);
+        log.info("[AUTH-SERVICE] User {} logged in", userEntity.getId());
 
         return new AuthenticationResult<>(responseDto, tokens.get("accessToken"), tokens.get("refreshToken"));
     }
@@ -128,6 +130,7 @@ public class AuthService implements AuthUseCase {
             throw new UnauthorizedException("Пожалуйста, авторизуйтесь");
         }
 
+        log.info("[AUTH-SERVICE] Access token refreshed for user {}", userId);
         return jwtService.refreshAccessTokenByRefresh(refreshToken);
     }
 
