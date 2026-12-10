@@ -183,6 +183,7 @@ public class VideoService implements IVideoService {
         }
 
         videoRepo.delete(videoEntity);
+        log.info("User {} deleted video {}", userId, videoEntity.getId());
         return videoEntity;
     }
 
@@ -194,7 +195,7 @@ public class VideoService implements IVideoService {
             videoRepo.findById(mediaDeleteEvent.id()).ifPresentOrElse(
                     video -> {
                         videoRepo.delete(video);
-                        log.debug("Video deleted from database");
+                        log.info("Video {} deleted after media.deleted", video.getId());
                     },
                     () -> log.debug("Video does not exist, nothing to delete")
             );
