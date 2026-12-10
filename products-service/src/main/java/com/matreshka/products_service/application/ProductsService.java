@@ -131,6 +131,7 @@ public class ProductsService implements IProductsService {
         advertSearchRepo.save(advertDocument);
         existing.setIsInElastic(true);
 
+        log.info("Advert {} updated by user {}", existing.getId(), userId);
         return advertEntityMapper.toUpdateRequestDTO(existing);
     }
 
@@ -205,6 +206,7 @@ public class ProductsService implements IProductsService {
         if (!user.getFavoriteAdverts().contains(advert)) {
             user.getFavoriteAdverts().add(advert);
             userRepo.save(user);
+            log.info("User {} added advert {} to favorites", userId, advertId);
         }
     }
 
@@ -227,6 +229,7 @@ public class ProductsService implements IProductsService {
         if (user.getFavoriteAdverts().contains(advert)) {
             user.getFavoriteAdverts().remove(advert);
             userRepo.save(user);
+            log.info("User {} removed advert {} from favorites", userId, advertId);
         }
     }
 
