@@ -62,7 +62,7 @@ public class VideoProcessor implements IVideoProcessor {
                     log.info("Pipeline succeeded, result: {}", s3Key);
                 })
                 .exceptionally(ex -> {
-                    log.error("Pipeline failed for {}: {}", event.id(), ex.getMessage());
+                    log.error("Pipeline failed for video {}", event.id(), ex);
                     brokerProducer.sendError(event.id(), ex.getMessage());
                     return null;
                 });
