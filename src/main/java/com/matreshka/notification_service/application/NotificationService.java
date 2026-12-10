@@ -71,6 +71,7 @@ public class NotificationService implements INotificationService {
                 .orElseGet(() -> PushTokenEntity.builder().userId(userId).build());
         entity.setToken(notificationRequestDTO.token());
         pushTokenRepo.save(entity);
+        log.info("Saved push token of user {}", userId);
     }
 
     @Override
@@ -78,6 +79,7 @@ public class NotificationService implements INotificationService {
     public void saveNotification(ChatNotificationEvent event) {
         NotificationEntity entity = notificationMapper.toEntity(event);
         notificationRepo.save(entity);
+        log.info("Stored chat notification {} for user {}", event.id(), event.receiverId());
     }
 
     @Override
@@ -85,5 +87,6 @@ public class NotificationService implements INotificationService {
     public void saveNotification(AuthNotificationEvent event){
         NotificationEntity entity = notificationMapper.toEntity(event);
         notificationRepo.save(entity);
+        log.info("Stored notification {} for user {}", event.id(), event.receiverId());
     }
 }
