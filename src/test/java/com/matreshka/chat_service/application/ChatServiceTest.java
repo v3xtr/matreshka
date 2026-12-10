@@ -57,7 +57,7 @@ class ChatServiceTest {
 
     @Test
     void getOrCreateRoomRejectsRoomWithSelf() {
-        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "a", UUID.randomUUID().toString()), "a"))
+        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "a", UUID.randomUUID()), "a"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(roomRepository);
     }
@@ -66,7 +66,7 @@ class ChatServiceTest {
     void getOrCreateRoomReturnsExistingRoomWithSortedId() {
         when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
 
-        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", UUID.randomUUID().toString()), "a")).isEqualTo("a:b");
+        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", UUID.randomUUID()), "a")).isEqualTo("a:b");
         verify(roomRepository, never()).save(any());
     }
 
@@ -76,7 +76,7 @@ class ChatServiceTest {
         when(roomRepository.findById("a:b")).thenReturn(Optional.empty());
         when(roomRepository.save(any(RoomDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", productId.toString()), "b")).isEqualTo("a:b");
+        assertThat(chatService.getOrCreateRoom(new CreateRoomRequestDTO("b", "a", productId), "b")).isEqualTo("a:b");
 
         ArgumentCaptor<RoomDocument> captor = ArgumentCaptor.forClass(RoomDocument.class);
         verify(roomRepository).save(captor.capture());
@@ -173,6 +173,19 @@ class ChatServiceTest {
     }
 
     @Test
+    void setReadIgnoresOwnMessage() {
+        MessageDocument message = new MessageDocument();
+        message.setSenderId("b");
+        when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
+        when(messageRepository.findByIdAndRoomId("m1", "a:b")).thenReturn(Optional.of(message));
+
+        chatService.setRead("a:b", "m1", "b");
+
+        assertThat(message.getIsRead()).isNotEqualTo(Boolean.TRUE);
+        verify(messageRepository, never()).save(any());
+    }
+
+    @Test
     void setReadForbidsNonParticipant() {
         when(roomRepository.findById("a:b")).thenReturn(Optional.of(room("a:b", "a", "b")));
 
@@ -216,7 +229,7 @@ class ChatServiceTest {
 
     @Test
     void getOrCreateRoomForbidsCreatingRoomForOtherUsers() {
-        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "b", UUID.randomUUID().toString()), "c"))
+        assertThatThrownBy(() -> chatService.getOrCreateRoom(new CreateRoomRequestDTO("a", "b", UUID.randomUUID()), "c"))
                 .isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(roomRepository);
     }

@@ -2,8 +2,8 @@ package com.matreshka.chat_service.internal.components;
 
 import com.matreshka.chat_service.application.port.IChatService;
 import com.matreshka.chat_service.internal.domain.RoomIds;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -19,10 +19,13 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class StompPrincipalInterceptor implements ChannelInterceptor {
 
     private final IChatService chatService;
+
+    public StompPrincipalInterceptor(@Lazy IChatService chatService) {
+        this.chatService = chatService;
+    }
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {

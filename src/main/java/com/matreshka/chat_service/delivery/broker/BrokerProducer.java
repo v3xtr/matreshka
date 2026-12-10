@@ -17,7 +17,7 @@ public class BrokerProducer implements IBrokerProducer {
     public void publishNotification(NotificationEvent notificationEvent){
         boolean sent = streamBridge.send("chatMessages-out-0", notificationEvent);
 
-        log.info("[BrokerProducer publishNotification]: Notification sent to broker: {}", notificationEvent);
+        log.info("[BrokerProducer publishNotification]: Notification {} for user {} sent to broker", notificationEvent.id(), notificationEvent.receiverId());
 
         if(!sent){
             log.error("[BrokerProducer publishNotification]: Failed to send notification to broker: {}", notificationEvent);
