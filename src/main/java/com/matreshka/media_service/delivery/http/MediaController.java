@@ -71,7 +71,7 @@ public class MediaController {
 
         if (!videos.isEmpty()) {
             brokerProducer.publishMedia(videos);
-            log.info("Videos are not empty Media published: {}", videos);
+            log.info("Published {} video(s) for processing", videos.size());
         }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(medias);

@@ -22,7 +22,7 @@ public class BrokerProducer implements IBrokerProducer {
 
     public void publishMedia(@NonNull List<MediaResponseDTO> events) {
         events.forEach(event -> {
-            log.info("Sending event: {}", event);
+            log.info("Publishing media {} of user {}", event.id(), event.userId());
 
             if ("mp4".equals(event.extension())) {
                 log.info("Sending event to videoSuccessBinding-out-0");
