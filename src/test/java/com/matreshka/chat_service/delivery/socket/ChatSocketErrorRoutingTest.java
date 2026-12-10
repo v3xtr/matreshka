@@ -18,10 +18,10 @@ import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.messaging.simp.annotation.support.SimpAnnotationMethodMessageHandler;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.socket.messaging.WebSocketAnnotationMethodMessageHandler;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -44,17 +44,18 @@ class ChatSocketErrorRoutingTest {
     private final BrokerProducer brokerProducer = mock(BrokerProducer.class);
     private final List<Message<?>> brokerMessages = new ArrayList<>();
 
-    private SimpAnnotationMethodMessageHandler handler;
+    private WebSocketAnnotationMethodMessageHandler handler;
 
     @BeforeEach
     void setUp() {
         StaticApplicationContext context = new StaticApplicationContext();
         context.registerBean(ChatSocket.class, () -> new ChatSocket(chatService, messagingTemplate, brokerProducer,
                 mock(IChatMapper.class), new RoomSubscriptionRegistry()));
+        context.registerBean(ChatSocketExceptionHandler.class);
         context.refresh();
 
         MessageChannel brokerChannel = (message, timeout) -> brokerMessages.add(message);
-        handler = new SimpAnnotationMethodMessageHandler(mock(SubscribableChannel.class), mock(MessageChannel.class),
+        handler = new WebSocketAnnotationMethodMessageHandler(mock(SubscribableChannel.class), mock(MessageChannel.class),
                 new SimpMessagingTemplate(brokerChannel));
         handler.setDestinationPrefixes(List.of("/app"));
         handler.setMessageConverter(new JacksonJsonMessageConverter());
