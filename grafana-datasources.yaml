@@ -21,3 +21,10 @@ data:
         type: zipkin
         access: proxy
         url: http://zipkin.default.svc.cluster.local:9411
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: '-5m'
+            spanEndTimeShift: '5m'
+            customQuery: true
+            query: '{namespace="default"} |= "$${__trace.traceId}"'
