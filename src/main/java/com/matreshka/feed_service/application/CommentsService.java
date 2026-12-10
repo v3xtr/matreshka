@@ -8,11 +8,14 @@ import com.matreshka.feed_service.internal.repo.ICommentRepo;
 import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
 import jakarta.transaction.Transactional;
+import com.matreshka.feed_service.internal.NotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentsService implements ICommentsService {
@@ -25,6 +28,10 @@ public class CommentsService implements ICommentsService {
     @Override
     @Transactional
     public void addComment(CommentRequestDTO commentRequestDTO, String userId) {
+        if (!videoRepo.existsById(commentRequestDTO.videoId())) {
+            throw new NotFoundException("Видео не найдено");
+        }
+
         CommentEntity commentEntity = commentMapper.toEntity(commentRequestDTO);
 
         if (commentEntity.getCreatedAt() == null) {
@@ -36,5 +43,6 @@ public class CommentsService implements ICommentsService {
         commentEntity.setVideo(videoRepo.getReferenceById(commentRequestDTO.videoId()));
 
         commentRepo.save(commentEntity);
+        log.info("User {} commented on video {}", userId, commentRequestDTO.videoId());
     }
 }

@@ -1,5 +1,8 @@
 package com.matreshka.feed_service.application;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.delivery.http.dto.CommentRequestDTO;
 import com.matreshka.feed_service.internal.infrastructure.mapper.ICommentMapper;
 import com.matreshka.feed_service.internal.infrastructure.persistence.CommentEntity;
@@ -36,6 +39,7 @@ class CommentsServiceTest {
         CommentEntity comment = new CommentEntity();
         UserEntity user = new UserEntity();
         VideoEntity video = new VideoEntity();
+        when(videoRepo.existsById(videoId)).thenReturn(true);
         when(commentMapper.toEntity(request)).thenReturn(comment);
         when(userRepo.getReferenceById("u")).thenReturn(user);
         when(videoRepo.getReferenceById(videoId)).thenReturn(video);
@@ -46,5 +50,15 @@ class CommentsServiceTest {
         assertThat(comment.getUser()).isSameAs(user);
         assertThat(comment.getVideo()).isSameAs(video);
         assertThat(comment.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void commentOnMissingVideoIsNotFound() {
+        UUID videoId = UUID.randomUUID();
+        when(videoRepo.existsById(videoId)).thenReturn(false);
+
+        assertThatThrownBy(() -> commentsService.addComment(new CommentRequestDTO(videoId, "hi", null), "u"))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(commentRepo);
     }
 }

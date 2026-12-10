@@ -35,6 +35,7 @@ public class LikeService implements ILikeService {
 
         if (likeRepo.insertIfAbsent(UUID.randomUUID(), userId, videoId) > 0) {
             videoRepo.incrementLikes(videoId, 1L);
+            log.info("User {} liked video {}", userId, videoId);
         }
     }
 
@@ -45,6 +46,7 @@ public class LikeService implements ILikeService {
 
         if (likeRepo.deleteByUserIdAndVideoId(userId, videoId) > 0) {
             videoRepo.incrementLikes(videoId, -1L);
+            log.info("User {} removed like from video {}", userId, videoId);
         }
     }
 

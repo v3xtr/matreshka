@@ -28,6 +28,7 @@ public class UserService implements IUserService {
         }
         UserEntity user = userMapper.toEntity(event);
         userRepo.save(user);
+        log.info("Created user {} from user.created event", user.getId());
     }
 
     @Override
@@ -35,5 +36,6 @@ public class UserService implements IUserService {
     public void processUpdatedUser(UserUpdatedEvent event){
         UserEntity user = userMapper.toEntity(event);
         userRepo.save(user);
+        log.info("Updated user {} from user-updated event", user.getId());
     }
 }
