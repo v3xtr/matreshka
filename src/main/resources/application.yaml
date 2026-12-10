@@ -121,7 +121,7 @@ management:
 
 logging:
   pattern:
-    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+    correlation: "[%X{traceId:-},%X{spanId:-},%X{userId:-}] "
 
 aws:
   s3:
