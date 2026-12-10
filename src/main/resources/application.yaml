@@ -95,7 +95,7 @@ management:
 
 logging:
   pattern:
-    correlation: "[%X{traceId:-},%X{spanId:-}] "
+    correlation: "[%X{traceId:-},%X{spanId:-},%X{userId:-}] "
 
 jwt:
   access-secret: ${JWT_ACCESS_TOKEN_SECRET}
