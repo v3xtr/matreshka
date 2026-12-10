@@ -142,12 +142,3 @@ logging:
     correlation: "[%X{traceId:-},%X{spanId:-},%X{userId:-}] "
   level:
     root: INFO
-    org.springframework.data.elasticsearch: DEBUG
-    co.elastic.clients.transport.rest_client: DEBUG
-    org.springframework.data.elasticsearch.client.RestClient: DEBUG
-    co.elastic.clients.rest: DEBUG
-    co.elastic.clients.transport: DEBUG
-    org.springframework.data.elasticsearch.core: DEBUG
-    org.springframework.kafka: DEBUG
-    org.springframework.cloud.stream: DEBUG
-    com.matreshka.products_service.delivery.broker: DEBUG

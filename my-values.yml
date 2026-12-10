@@ -8,3 +8,12 @@ promtail:
   resources:
     limits:
       memory: 128Mi
+  config:
+    snippets:
+      pipelineStages:
+        - cri: {}
+        # A log record starts with its timestamp; stack trace lines are glued to the record they belong to,
+        # so a search by traceId in Loki also returns the stack trace.
+        - multiline:
+            firstline: '^\d{4}-\d{2}-\d{2}T'
+            max_wait_time: 3s

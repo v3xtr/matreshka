@@ -5,7 +5,6 @@ import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
-import co.elastic.clients.transport.TransportException;
 import com.matreshka.products_service.application.port.IProductsService;
 import com.matreshka.products_service.delivery.broker.dto.AdvertNotificationEvent;
 import com.matreshka.products_service.delivery.broker.dto.AdvertVideoReleasedEvent;
@@ -188,12 +187,9 @@ public class ProductsService implements IProductsService {
                     .map(advertEntityMapper::toSearchResponseDTO)
                     .toList();
 
-        } catch (TransportException e) {
-            log.error("Elasticsearch failed to decode/execute search response", e);
-            throw new IOException("Ошибка выполнения поиска", e);
         } catch (IOException e) {
-            log.error("Elasticsearch IO error during search", e);
-            throw new IOException("Неверные данные", e);
+            // Logged once with its stack trace by ProductsControllerAdvice, which answers 502.
+            throw new IOException("Elasticsearch search failed", e);
         }
     }
 
