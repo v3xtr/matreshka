@@ -61,6 +61,7 @@ public class ChatSocket {
         chatService.markMessagesAsRead(canonicalRoomId, userId);
         subscriptionRegistry.subscribe(userId + ":" + canonicalRoomId, canonicalRoomId, userId);
         messagingTemplate.convertAndSendToUser(userId, "/queue/room-entered", canonicalRoomId);
+        log.info("User {} entered room {}", userId, canonicalRoomId);
     }
 
     @MessageMapping("/chat.leaveRoom/{roomId}")
@@ -68,6 +69,7 @@ public class ChatSocket {
         String userId = extractUserId(headerAccessor);
 
         subscriptionRegistry.unsubscribeBySession(userId + ":" + RoomIds.canonical(roomId));
+        log.info("User {} left room {}", userId, RoomIds.canonical(roomId));
     }
 
 

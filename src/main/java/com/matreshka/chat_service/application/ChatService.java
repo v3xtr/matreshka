@@ -13,10 +13,12 @@ import com.matreshka.chat_service.internal.infrastructure.persistence.*;
 import com.matreshka.chat_service.internal.repo.IMessageRepo;
 import com.matreshka.chat_service.internal.repo.IRoomRepo;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatService implements IChatService {
@@ -45,7 +47,9 @@ public class ChatService implements IChatService {
                     room.setId(roomId);
                     room.setParticipants(List.of(request.userA(), request.userB()));
                     room.setProductId(request.productId());
-                    return roomRepository.save(room).getId();
+                    String createdId = roomRepository.save(room).getId();
+                    log.info("User {} created room {} for advert {}", userId, createdId, request.productId());
+                    return createdId;
                 });
     }
 
@@ -63,6 +67,7 @@ public class ChatService implements IChatService {
         message.setSenderId(senderId);
         message.setCreatedAt(LocalDateTime.now());
         messageRepository.save(message);
+        log.info("User {} sent message {} to room {}", senderId, message.getId(), room.getId());
 
         return new NotificationEvent(
                 message.getId(),
@@ -89,6 +94,7 @@ public class ChatService implements IChatService {
 
         message.setIsRead(true);
         messageRepository.save(message);
+        log.info("User {} read message {} in room {}", userId, messageId, room.getId());
     }
 
     @Override
@@ -119,6 +125,7 @@ public class ChatService implements IChatService {
         unreadMessages.forEach(msg -> msg.setIsRead(true));
 
         messageRepository.saveAll(unreadMessages);
+        log.info("User {} read {} message(s) in room {}", userId, unreadMessages.size(), room.getId());
     }
 
     @Override
