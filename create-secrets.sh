@@ -52,3 +52,4 @@ secret "$NS" thumbnail-service-secrets \
   THUMBNAIL_SPRING_RABBITMQ_PASSWORD=SPRING_RABBITMQ_PASSWORD
 
 secret monitoring grafana-admin GRAFANA_ADMIN_PASSWORD=password
+secret monitoring grafana-telegram TELEGRAM_BOT_TOKEN=bot-token TELEGRAM_CHAT_ID=chat-id

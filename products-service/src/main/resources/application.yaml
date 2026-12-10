@@ -111,6 +111,10 @@ springdoc:
     url: /v3/api-docs
 
 management:
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 100ms,300ms,500ms,1s,2s,5s
   endpoints:
     web:
       exposure:

@@ -48,6 +48,9 @@ import java.util.stream.Stream;
 @Slf4j
 public class ProductsService implements IProductsService {
 
+    private static final int DEFAULT_SEARCH_PAGE_SIZE = 10;
+    private static final int MAX_SEARCH_PAGE_SIZE = 100;
+
     private final IAdvertRepo advertRepo;
     private final IUserRepo userRepo;
     private final IUserMapper userMapper;
@@ -157,7 +160,7 @@ public class ProductsService implements IProductsService {
                 .toList();
 
         int page = dto.page() != null && dto.page() > 0 ? dto.page() : 0;
-        int size = dto.take() > 0 ? dto.take() : 10;
+        int size = dto.take() != null && dto.take() > 0 ? Math.min(dto.take(), MAX_SEARCH_PAGE_SIZE) : DEFAULT_SEARCH_PAGE_SIZE;
         int from = page * size;
 
         try {
