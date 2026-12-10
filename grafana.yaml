@@ -105,9 +105,18 @@ data:
     apiVersion: 1
     datasources:
       - name: Loki
+        uid: loki
         type: loki
         access: proxy
         url: http://loki:3100
         editable: true
         jsonData:
           maxLines: 1000
+          # Every service logs "[traceId,spanId,userId]"; this turns the trace id into a link to the
+          # whole request in Zipkin. "$$" escapes Grafana's environment variable interpolation.
+          derivedFields:
+            - name: traceId
+              matcherRegex: '\[([0-9a-f]{32}|[0-9a-f]{16}),'
+              url: '$${__value.raw}'
+              datasourceUid: zipkin
+              urlDisplayLabel: View trace in Zipkin

@@ -21,3 +21,11 @@ data:
         type: zipkin
         access: proxy
         url: http://zipkin.default.svc.cluster.local:9411
+        jsonData:
+          # "Logs for this span" in a trace opens every log line of that request, across all services.
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: '-5m'
+            spanEndTimeShift: '5m'
+            customQuery: true
+            query: '{namespace="default"} |= "$${__trace.traceId}"'
