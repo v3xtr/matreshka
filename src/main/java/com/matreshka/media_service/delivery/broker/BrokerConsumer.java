@@ -26,7 +26,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<UserRegisteredEvent> consumeUser() {
         return event -> {
-            log.info("[Kafka Consumer] Received user update event: {}", event);
+            log.info("[Kafka Consumer] Received user update event for user {}", event.id());
             userService.processUser(event.id());
         };
     }
@@ -34,7 +34,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<UserRegisteredEvent> consumeUserCreated() {
         return event -> {
-            log.info("[Kafka Consumer] Received user created event from auth-service: {}", event);
+            log.info("[Kafka Consumer] Received user created event for user {}", event.id());
             userService.processUser(event.id());
         };
     }
@@ -42,7 +42,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<MediaDeleteEvent> consumeMediaDelete() {
         return event -> {
-            log.info("[Kafka Consumer] Received media delete event: {}", event);
+            log.info("[Kafka Consumer] Received media delete event for media {}", event.id());
             mediaService.deleteVideo(event);
         };
     }

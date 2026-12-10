@@ -119,8 +119,6 @@ public class MediaService implements IMediaService {
                     })
                     .toList();
 
-            log.info("Final check: first entity s3Key is {}", mediaEntities.getFirst());
-
             List<MediaEntity> saved = mediaRepo.saveAll(mediaEntities);
             return saved.stream().map(mediaMapper::toResponseDTO).toList();
         } catch (Exception e) {

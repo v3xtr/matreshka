@@ -46,7 +46,7 @@ class MediaServiceApplicationTest {
 
     @Test
     void migrationsBuildSchemaMatchingEntities() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
 
         UserEntity user = userRepo.save(new UserEntity("u1", null));
         MediaEntity media = new MediaEntity();
