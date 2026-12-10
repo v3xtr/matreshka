@@ -1,12 +1,12 @@
 package com.matreshka.profile_service.delivery.http;
 
 import com.matreshka.profile_service.delivery.http.dto.ErrorResponse;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.BadRequestException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ConflictException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.coyote.BadRequestException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +29,7 @@ public class ProfileControllerAdvice {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequestException(BadRequestException e) {
         log.warn("Bad request exception: {}", e.getMessage());
-        return error(HttpStatus.BAD_REQUEST, "Некорректный запрос");
+        return error(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     @ExceptionHandler(TypeMismatchException.class)
@@ -41,7 +41,7 @@ public class ProfileControllerAdvice {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException e) {
         String message = e.getBindingResult().getAllErrors().getFirst().getDefaultMessage();
-        log.error("Validation exception: {}", message);
+        log.warn("Validation exception: {}", message);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(message));
     }
 

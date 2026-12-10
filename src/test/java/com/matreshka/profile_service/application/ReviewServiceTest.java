@@ -120,4 +120,11 @@ class ReviewServiceTest {
                 .isReplied(replied)
                 .build();
     }
+
+    @Test
+    void createReviewRejectsReviewingYourself() {
+        assertThatThrownBy(() -> reviewService.createReview(new ReviewRequestDTO("u1", "u1", 5, "me")))
+                .isInstanceOf(ForbiddenException.class);
+        verify(reviewRepo, never()).save(any());
+    }
 }

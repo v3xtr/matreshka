@@ -5,6 +5,7 @@ import com.matreshka.profile_service.delivery.broker.dto.UserRegisteredEvent;
 import com.matreshka.profile_service.delivery.broker.dto.UserUpdatedEvent;
 import com.matreshka.profile_service.delivery.http.dto.*;
 import com.matreshka.profile_service.internal.configs.JsonNullable;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.BadRequestException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import com.matreshka.profile_service.internal.infrastructure.mapper.IEmployeeMapper;
@@ -49,7 +50,7 @@ public class ProfileService implements IProfileService {
     @Override
     @Transactional
     public UserUpdatedEvent updateProfile(String userId, UserUpdateRequestDTO dto) {
-        log.info("DEBUG: Update request for userId: '{}', dto: {}", userId, dto);
+        log.info("Updating profile of user {}", userId);
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
@@ -59,11 +60,7 @@ public class ProfileService implements IProfileService {
         if (isSet(dto.description())) user.setDescription(dto.description().get());
 
         if (isSet(dto.type())) {
-            try {
-                user.setRole(ROLE.valueOf(dto.type().get().toUpperCase()));
-            } catch (Exception e) {
-                log.error("Invalid role provided: {}", dto.type().get());
-            }
+            user.setRole(parseRole(dto.type().get()));
         }
 
         if (isSet(dto.avatarUrl())) user.setAvatarUrl(dto.avatarUrl().get());
@@ -136,5 +133,13 @@ public class ProfileService implements IProfileService {
         if (isSet(dto.name())) existingEmployee.setName(dto.name().get());
         if (isSet(dto.role())) existingEmployee.setRole(dto.role().get());
         if (isSet(dto.position())) existingEmployee.setPosition(dto.position().get());
+    }
+
+    private static ROLE parseRole(String type) {
+        try {
+            return ROLE.valueOf(type.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Некорректный тип профиля");
+        }
     }
 }

@@ -9,6 +9,7 @@ import com.matreshka.profile_service.internal.repo.IReviewRepo;
 import com.matreshka.profile_service.internal.repo.IUserRepo;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ConflictException;
@@ -17,6 +18,7 @@ import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFound
 
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReviewService implements IReviewService {
@@ -28,6 +30,10 @@ public class ReviewService implements IReviewService {
     @Override
     @Transactional
     public void createReview(ReviewRequestDTO reviewRequestDTO) {
+        if (reviewRequestDTO.targetUserId().equals(reviewRequestDTO.authorId())) {
+            throw new ForbiddenException("Нельзя оставить отзыв самому себе");
+        }
+
         UserEntity targetUser = userRepo.findById(reviewRequestDTO.targetUserId())
                 .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
 
@@ -45,6 +51,7 @@ public class ReviewService implements IReviewService {
         targetUser.setRatingsCount(currentCount + 1);
 
         userRepo.save(targetUser);
+        log.info("Review for user {} created by {}", targetUser.getId(), reviewRequestDTO.authorId());
     }
 
     @Override
@@ -66,5 +73,6 @@ public class ReviewService implements IReviewService {
         reviewEntity.setIsReplied(true);
 
         reviewRepo.save(reviewEntity);
+        log.info("User {} replied to review {}", currentUserId, reviewId);
     }
 }

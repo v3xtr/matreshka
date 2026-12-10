@@ -5,7 +5,7 @@ import com.matreshka.profile_service.internal.infrastructure.exceptions.Conflict
 import com.matreshka.profile_service.internal.infrastructure.exceptions.ForbiddenException;
 import com.matreshka.profile_service.internal.infrastructure.exceptions.NotFoundException;
 import jakarta.persistence.EntityNotFoundException;
-import org.apache.coyote.BadRequestException;
+import com.matreshka.profile_service.internal.infrastructure.exceptions.BadRequestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class ProfileControllerAdviceTest {
 
     @Test
     void badRequest() {
-        assertError(advice.handleBadRequestException(new BadRequestException("bad")), HttpStatus.BAD_REQUEST, "Некорректный запрос");
+        assertError(advice.handleBadRequestException(new BadRequestException("Некорректный тип профиля")), HttpStatus.BAD_REQUEST, "Некорректный тип профиля");
     }
 
     @Test

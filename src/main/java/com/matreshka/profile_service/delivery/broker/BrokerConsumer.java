@@ -20,7 +20,7 @@ public class BrokerConsumer {
     @Bean
     public Consumer<UserRegisteredEvent> consumeUser(){
         return e -> {
-          log.info("[BrokerConsumer consume UserRegisteredEvent]: {}", e);
+          log.info("[BrokerConsumer consume UserRegisteredEvent]: user {}", e.id());
           profileService.processUser(e);
         };
     }
