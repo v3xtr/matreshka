@@ -38,6 +38,8 @@ spec:
           args:
             - -config.file=/etc/loki/local-config.yaml
             - -ruler.enabled=true
+            - -querier.split-queries-by-interval=24h
+            - -query-scheduler.max-outstanding-requests-per-tenant=2048
           ports:
             - containerPort: 3100
           securityContext:
