@@ -76,7 +76,9 @@ public class AuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(auth);
             filterChain.doFilter(request, response);
         } else {
-            log.warn("[AuthFilter] No valid token for {} (token present: {})", path, token != null);
+            if (token != null) {
+                log.warn("[AuthFilter] Rejected invalid access token for {}", path);
+            }
             filterChain.doFilter(request, response);
         }
     }
