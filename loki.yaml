@@ -38,6 +38,10 @@ spec:
           args:
             - -config.file=/etc/loki/local-config.yaml
             - -ruler.enabled=true
+            # Defaults (30m splits, 100 queued requests per tenant) turn one dashboard into hundreds of
+            # sub-queries and Loki answers the rest with 429; daily splits fit this log volume.
+            - -querier.split-queries-by-interval=24h
+            - -query-scheduler.max-outstanding-requests-per-tenant=2048
           ports:
             - containerPort: 3100
           securityContext:

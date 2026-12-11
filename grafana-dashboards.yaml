@@ -4409,7 +4409,7 @@ data:
           }
         },
         {
-          "type": "bargauge",
+          "type": "table",
           "title": "Опубликовано по топикам",
           "datasource": {
             "type": "loki",
@@ -4423,30 +4423,71 @@ data:
                 "uid": "loki"
               },
               "expr": "sum by (destination) (count_over_time({app=~\"$app\"} |= \"Message published\" | regexp \"destination=(?P<destination>\\\\S+)\" [$__range]))",
-              "legendFormat": "{{destination}}",
+              "legendFormat": "",
               "queryType": "instant"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "destination": "Топик",
+                  "Value #A": "Сообщений"
+                }
+              }
             }
           ],
           "fieldConfig": {
             "defaults": {
-              "color": {
-                "mode": "continuous-BlYlRd"
-              },
-              "min": 0
+              "custom": {
+                "align": "auto"
+              }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Сообщений"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "gradient",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "continuous-BlYlRd"
+                    }
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
           },
           "options": {
-            "orientation": "horizontal",
-            "displayMode": "gradient",
-            "showUnfilled": true,
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            }
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Сообщений",
+                "desc": true
+              }
+            ]
           },
           "id": 19,
           "gridPos": {
@@ -4457,7 +4498,7 @@ data:
           }
         },
         {
-          "type": "bargauge",
+          "type": "table",
           "title": "Получено сервисами",
           "datasource": {
             "type": "loki",
@@ -4471,30 +4512,72 @@ data:
                 "uid": "loki"
               },
               "expr": "sum by (app, destination) (count_over_time({app=~\"$app\"} |= \"Message received\" | regexp \"destination=(?P<destination>\\\\S+)\" [$__range]))",
-              "legendFormat": "{{app}} ← {{destination}}",
+              "legendFormat": "",
               "queryType": "instant"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "renameByName": {
+                  "app": "Сервис",
+                  "destination": "Топик",
+                  "Value #A": "Сообщений"
+                }
+              }
             }
           ],
           "fieldConfig": {
             "defaults": {
-              "color": {
-                "mode": "continuous-GrYlRd"
-              },
-              "min": 0
+              "custom": {
+                "align": "auto"
+              }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Сообщений"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "gradient",
+                      "valueDisplayMode": "text"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "continuous-BlYlRd"
+                    }
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
           },
           "options": {
-            "orientation": "horizontal",
-            "displayMode": "gradient",
-            "showUnfilled": true,
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            }
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Сообщений",
+                "desc": true
+              }
+            ]
           },
           "id": 20,
           "gridPos": {

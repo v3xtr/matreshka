@@ -405,6 +405,25 @@ EVENTS = [
 ]
 
 
+def flow_table(title, columns, expr):
+    """Messages per Kafka topic over the selected period. An instant Loki query arrives as one table
+    (label columns + "Value #A", one row per series); columns maps label names to column titles."""
+    return {
+        "type": "table", "title": title, "datasource": LOKI,
+        "targets": [target(expr, ds=LOKI, instant=True)],
+        "transformations": [{"id": "organize", "options": {
+            "excludeByName": {"Time": True},
+            "renameByName": {**columns, "Value #A": "Сообщений"}}}],
+        "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+            {"matcher": {"id": "byName", "options": "Сообщений"}, "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "gradient", "valueDisplayMode": "text"}},
+                {"id": "color", "value": {"mode": "continuous-BlYlRd"}}, {"id": "min", "value": 0},
+                {"id": "decimals", "value": 0}]},
+        ]},
+        "options": {"cellHeight": "sm", "sortBy": [{"displayName": "Сообщений", "desc": True}]},
+    }
+
+
 def business():
     lay = Layout()
     lay.add(text("", "### Что делают пользователи\nСчитается по строкам логов сервисов за выбранный период "
@@ -434,22 +453,10 @@ def business():
     ], bars=True), 24, 8)
 
     lay.row("Kafka: поток событий между сервисами")
-    lay.add({
-        "type": "bargauge", "title": "Опубликовано по топикам", "datasource": LOKI,
-        "targets": [target(loki_count('{app=~"$app"}', '|= "Message published" | regexp "destination=(?P<destination>\\\\S+)"',
-                                      "$__range", by="destination"), "{{destination}}", ds=LOKI, instant=True)],
-        "fieldConfig": {"defaults": {"color": {"mode": "continuous-BlYlRd"}, "min": 0}, "overrides": []},
-        "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
-                    "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
-    }, 12, 9)
-    lay.add({
-        "type": "bargauge", "title": "Получено сервисами", "datasource": LOKI,
-        "targets": [target(loki_count('{app=~"$app"}', '|= "Message received" | regexp "destination=(?P<destination>\\\\S+)"',
-                                      "$__range", by="app, destination"), "{{app}} ← {{destination}}", ds=LOKI, instant=True)],
-        "fieldConfig": {"defaults": {"color": {"mode": "continuous-GrYlRd"}, "min": 0}, "overrides": []},
-        "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
-                    "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
-    }, 12, 9)
+    lay.add(flow_table("Опубликовано по топикам", {"destination": "Топик"}, loki_count(
+        '{app=~"$app"}', '|= "Message published" | regexp "destination=(?P<destination>\\\\S+)"', "$__range", by="destination")), 12, 9)
+    lay.add(flow_table("Получено сервисами", {"app": "Сервис", "destination": "Топик"}, loki_count(
+        '{app=~"$app"}', '|= "Message received" | regexp "destination=(?P<destination>\\\\S+)"', "$__range", by="app, destination")), 12, 9)
     lay.add(timeseries("Ошибки обработки сообщений", [target(
         loki_count('{app=~"$app"}', '|= "Message handling failed" | regexp "destination=(?P<destination>\\\\S+)"', by="app, destination"),
         "{{app}} ← {{destination}}", ds=LOKI)], bars=True, desc="Если тут не пусто — смотри «Поиск по логам»."), 24, 7)
