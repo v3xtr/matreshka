@@ -8,3 +8,6 @@
 
 # Carries live DB/Redis/Mongo credentials
 /docker-compose.yaml
+
+# Local development stack (docker-compose, e2e scenario, local monitoring): kept on disk, not in git
+/local/
