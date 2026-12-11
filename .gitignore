@@ -8,3 +8,5 @@
 
 # Carries live DB/Redis/Mongo credentials
 /docker-compose.yaml
+
+/local/
