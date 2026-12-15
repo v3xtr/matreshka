@@ -21,7 +21,6 @@ public class OutboxTraceContext {
         this.propagator = propagator;
     }
 
-    /** W3C traceparent of the current span, or null when no trace is active. */
     public String currentTraceParent() {
         Span span = tracer.currentSpan();
         if (span == null) {
@@ -32,7 +31,6 @@ public class OutboxTraceContext {
         return carrier.get(TRACEPARENT);
     }
 
-    /** Runs the action in a span that continues the stored trace (a new trace if none was stored). */
     public void runInTrace(String traceParent, String spanName, Runnable action) {
         Span span = traceParent == null
                 ? tracer.nextSpan().name(spanName).start()
