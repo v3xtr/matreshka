@@ -15,14 +15,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Logs one line per HTTP request (method, path, status, duration) and puts the caller's user id
- * into the MDC, so every log line written while handling the request shows who made it.
- * Together with the trace id from the log pattern this shows each hop of a request between services.
- *
- * <p>It is added to the security chain after authentication and before authorization,
- * so 401 and 403 answers are logged as well. Query strings are not logged: they can carry personal data.
- */
 @Slf4j
 public class RequestLoggingFilter extends OncePerRequestFilter {
 
