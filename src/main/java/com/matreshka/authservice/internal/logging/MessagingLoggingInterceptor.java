@@ -10,12 +10,6 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.stereotype.Component;
 
-/**
- * Logs every broker message this service publishes or consumes, with its destination and binding, and logs
- * failures with their stack trace. The trace id in the log pattern ties these lines to the HTTP request
- * (or the upstream message) that caused them, so a request can be followed from service to service.
- * Payloads are not logged: they can contain personal data.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
