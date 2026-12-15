@@ -8,11 +8,6 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Carries the trace across the transactional outbox. The outbox worker publishes from a
- * scheduler thread, so without this every outbox event would start a new, unrelated trace.
- * The request's W3C traceparent is stored with the outbox row and restored on publish.
- */
 @Component
 public class OutboxTraceContext {
 
