@@ -49,10 +49,8 @@ class VerificationServiceTest {
 
         assertThat(verificationService.verifyCode(" A@B.c ", "123456", VerificationType.EMAIL)).isTrue();
 
-        assertThat(user.isEmailVerified()).isTrue();
-        assertThat(user.isVerified()).isFalse();
         verify(rateLimiter).checkVerifyAllowed("a@b.c", VerificationType.EMAIL);
-        verify(userRepository).save(user);
+        verify(userRepository).markEmailVerified("1");
         verify(rateLimiter).resetVerifyAttempts("a@b.c", VerificationType.EMAIL);
     }
 
@@ -64,8 +62,7 @@ class VerificationServiceTest {
 
         assertThat(verificationService.verifyCode("8 (999) 123-45-67", "123456", VerificationType.SMS)).isTrue();
 
-        assertThat(user.isPhoneVerified()).isTrue();
-        assertThat(user.isVerified()).isTrue();
+        verify(userRepository).markPhoneVerified("1");
     }
 
     @Test

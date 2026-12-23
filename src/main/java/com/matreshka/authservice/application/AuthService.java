@@ -19,6 +19,7 @@ import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -142,6 +143,10 @@ public class AuthService implements AuthUseCase {
 
         userEntity.setId(idGenerator.generateId());
 
-        return userRepository.save(userEntity);
+        try {
+            return userRepository.saveAndFlush(userEntity);
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictException("Пользователь уже существует");
+        }
     }
 }

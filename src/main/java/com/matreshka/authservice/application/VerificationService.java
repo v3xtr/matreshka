@@ -4,7 +4,6 @@ import com.matreshka.authservice.application.model.VerificationType;
 import com.matreshka.authservice.application.port.VerificationUseCase;
 import com.matreshka.authservice.internal.components.VerificationRateLimiter;
 import com.matreshka.authservice.internal.components.VerificationTargetLocator;
-import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.authservice.internal.repo.UserRepository;
 import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
 import jakarta.transaction.Transactional;
@@ -42,15 +41,11 @@ public class VerificationService implements VerificationUseCase {
     }
 
     private void markVerified(String target, VerificationType type) {
-        UserEntity user = targetLocator.locate(target, type);
+        String userId = targetLocator.locate(target, type).getId();
 
         switch (type) {
-            case EMAIL -> user.setEmailVerified(true);
-            case SMS -> user.setPhoneVerified(true);
+            case EMAIL -> userRepository.markEmailVerified(userId);
+            case SMS -> userRepository.markPhoneVerified(userId);
         }
-
-        user.setVerified(user.isEmailVerified() && user.isPhoneVerified());
-
-        userRepository.save(user);
     }
 }

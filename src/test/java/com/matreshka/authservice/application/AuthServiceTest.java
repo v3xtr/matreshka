@@ -18,6 +18,7 @@ import com.matreshka.authservice.internal.infrastructure.mapper.UserMapper;
 import com.matreshka.authservice.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.authservice.internal.repo.UserRepository;
 import com.matreshka.authservice.internal.repo.port.AuthCacheRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -82,7 +84,7 @@ class AuthServiceTest {
         when(userMapper.toUserEntity(request)).thenReturn(UserEntity.builder().name("Ivan").build());
         when(passwordEncoder.encode("password1")).thenReturn("hash");
         when(idGenerator.generateId()).thenReturn("100", "200");
-        when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(jwtBuilder.generateTokens("100")).thenReturn(TOKENS);
         RegisterUserResponse response = new RegisterUserResponse("100", "Ivan", "+79991234567", "user@mail.ru");
         when(userMapper.toRegisterUserResponse(any())).thenReturn(response);
@@ -90,7 +92,7 @@ class AuthServiceTest {
         AuthenticationResult<RegisterUserResponse> result = authService.register(request);
 
         ArgumentCaptor<UserEntity> saved = ArgumentCaptor.forClass(UserEntity.class);
-        verify(userRepository).save(saved.capture());
+        verify(userRepository).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getId()).isEqualTo("100");
         assertThat(saved.getValue().getEmail()).isEqualTo("user@mail.ru");
         assertThat(saved.getValue().getPhone()).isEqualTo("+79991234567");
@@ -109,13 +111,26 @@ class AuthServiceTest {
     }
 
     @Test
+    void concurrentRegistrationWithSameEmailIsConflict() {
+        RegisterUserRequest request = new RegisterUserRequest("user@mail.ru", "8 999 123 45 67", "Ivan", "password1");
+        when(userRepository.findByEmailIgnoreCase("user@mail.ru")).thenReturn(Optional.empty());
+        when(userMapper.toUserEntity(request)).thenReturn(UserEntity.builder().name("Ivan").build());
+        when(passwordEncoder.encode("password1")).thenReturn("hash");
+        when(idGenerator.generateId()).thenReturn("100");
+        when(userRepository.saveAndFlush(any(UserEntity.class))).thenThrow(new DataIntegrityViolationException("unique_email"));
+
+        assertThatThrownBy(() -> authService.register(request)).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
     void registerRejectsExistingEmail() {
         when(userRepository.findByEmailIgnoreCase("user@mail.ru")).thenReturn(Optional.of(new UserEntity()));
 
         assertThatThrownBy(() -> authService.register(new RegisterUserRequest("user@mail.ru", "79991234567", "Ivan", "password1")))
                 .isInstanceOf(ConflictException.class);
 
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
