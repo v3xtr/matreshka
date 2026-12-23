@@ -249,6 +249,10 @@ public class AdvertEntity {
     @Column(name = "contacts", nullable = false)
     private String contacts;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     @Column(name = "is_in_elastic", nullable = false)
     @Builder.Default
     private Boolean isInElastic = false;

@@ -33,7 +33,7 @@ public interface IAdvertRepo extends JpaRepository<AdvertEntity, UUID> {
     List<AdvertEntity> findExpiredAdverts(@Param("cutoff") LocalDateTime cutoff);
 
     @Modifying
-    @Query(value = "UPDATE adverts SET is_archived = true, is_in_elastic = false WHERE id IN :ids", nativeQuery = true)
+    @Query(value = "UPDATE adverts SET is_archived = true, is_in_elastic = false, version = version + 1 WHERE id IN :ids", nativeQuery = true)
     void markAsArchived(@Param("ids") List<UUID> ids);
 
 }

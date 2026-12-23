@@ -24,7 +24,6 @@ import com.matreshka.products_service.internal.infrastructure.persistence.UserEn
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IAdvertEntityMapper;
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IUserMapper;
 import com.matreshka.products_service.internal.repo.IAdvertRepo;
-import com.matreshka.products_service.internal.repo.IAdvertSearchRepo;
 import com.matreshka.products_service.internal.repo.IMediaRepo;
 import com.matreshka.products_service.internal.repo.IUserRepo;
 import jakarta.persistence.EntityNotFoundException;
@@ -58,7 +57,6 @@ class ProductsServiceTest {
     @Mock IUserMapper userMapper;
     @Mock IAdvertEntityMapper advertEntityMapper;
     @Mock ElasticsearchClient elasticsearchClient;
-    @Mock IAdvertSearchRepo advertSearchRepo;
     @Mock IMediaRepo mediaRepo;
     @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks ProductsService service;
@@ -79,22 +77,19 @@ class ProductsServiceTest {
     }
 
     @Test
-    void createLinksChildrenIndexesAndNotifiesOwner() {
+    void createLinksChildrenLeavesIndexingToWorkerAndNotifiesOwner() {
         AdvertCreateRequestDTO dto = mock(AdvertCreateRequestDTO.class);
         AdvertEntity entity = advert(null);
         PictureEntity picture = new PictureEntity();
         entity.setPictures(new ArrayList<>(List.of(picture)));
-        AdvertDocument document = new AdvertDocument();
         when(advertEntityMapper.toEntity(dto)).thenReturn(entity);
         when(advertRepo.save(entity)).thenReturn(entity);
-        when(advertEntityMapper.toDocument(entity)).thenReturn(document);
 
         service.create("user-1", dto);
 
         assertThat(entity.getUserId()).isEqualTo("user-1");
         assertThat(picture.getAdvert()).isSameAs(entity);
-        assertThat(entity.getIsInElastic()).isTrue();
-        verify(advertSearchRepo).save(document);
+        assertThat(entity.getIsInElastic()).isFalse();
         ArgumentCaptor<AdvertNotificationEvent> event = ArgumentCaptor.forClass(AdvertNotificationEvent.class);
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue().receiverId()).isEqualTo("user-1");
@@ -161,24 +156,23 @@ class ProductsServiceTest {
         when(advertRepo.save(entity)).thenThrow(new IllegalStateException("db down"));
 
         assertThatThrownBy(() -> service.create("user-1", dto)).isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(advertSearchRepo, eventPublisher);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    void updateByOwnerSavesAndReindexes() {
+    void updateByOwnerSavesAndQueuesReindex() {
         AdvertUpdateRequestDTO dto = mock(AdvertUpdateRequestDTO.class);
         when(dto.id()).thenReturn(id.toString());
         AdvertEntity existing = advert("user-1");
-        AdvertDocument document = new AdvertDocument();
+        existing.setIsInElastic(true);
         when(advertRepo.findById(id)).thenReturn(Optional.of(existing));
-        when(advertEntityMapper.toDocument(existing)).thenReturn(document);
         when(advertEntityMapper.toUpdateRequestDTO(existing)).thenReturn(dto);
 
         assertThat(service.update(dto, "user-1")).isSameAs(dto);
 
         verify(advertEntityMapper).toEntity(dto, existing);
         verify(advertRepo).save(existing);
-        verify(advertSearchRepo).save(document);
+        assertThat(existing.getIsInElastic()).isFalse();
     }
 
     @Test
@@ -189,7 +183,6 @@ class ProductsServiceTest {
 
         assertThatThrownBy(() -> service.update(dto, "intruder")).isInstanceOf(ForbiddenException.class);
         verify(advertRepo, never()).save(any());
-        verifyNoInteractions(advertSearchRepo);
     }
 
     @Test
@@ -370,7 +363,7 @@ class ProductsServiceTest {
         when(mediaRepo.findById("m1")).thenReturn(Optional.of(MediaEntity.builder().id("m1").userId("victim").build()));
 
         assertThatThrownBy(() -> service.create("user-1", dto)).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(advertSearchRepo, eventPublisher);
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

@@ -5,6 +5,9 @@ import com.matreshka.products_service.internal.infrastructure.exception.Forbidde
 import com.matreshka.products_service.internal.infrastructure.exception.NotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -92,6 +95,12 @@ public class ProductsControllerAdvice {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
         return error(HttpStatus.CONTENT_TOO_LARGE, "Слишком большой запрос", null);
+    }
+
+    @ExceptionHandler({ConcurrencyFailureException.class, DataIntegrityViolationException.class})
+    public ResponseEntity<ErrorResponse> handleConcurrentModification(DataAccessException e) {
+        log.warn("Concurrent modification rejected: {}", e.getClass().getSimpleName());
+        return error(HttpStatus.CONFLICT, "Объявление было изменено одновременно с вашим запросом, повторите попытку", null);
     }
 
     @ExceptionHandler(RuntimeException.class)

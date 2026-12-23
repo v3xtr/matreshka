@@ -18,7 +18,6 @@ import com.matreshka.products_service.internal.infrastructure.persistence.UserEn
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IAdvertEntityMapper;
 import com.matreshka.products_service.internal.infrastructure.persistence.mapper.IUserMapper;
 import com.matreshka.products_service.internal.repo.IAdvertRepo;
-import com.matreshka.products_service.internal.repo.IAdvertSearchRepo;
 import com.matreshka.products_service.internal.repo.IMediaRepo;
 import com.matreshka.products_service.internal.repo.IUserRepo;
 import jakarta.persistence.EntityNotFoundException;
@@ -55,7 +54,6 @@ public class ProductsService implements IProductsService {
     private final IUserMapper userMapper;
     private final IAdvertEntityMapper advertEntityMapper;
     private final ElasticsearchClient elasticsearchClient;
-    private final IAdvertSearchRepo advertSearchRepo;
     private final IMediaRepo mediaRepo;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -80,8 +78,6 @@ public class ProductsService implements IProductsService {
             attachVideo(savedAdvert, advertRequestDTO.videoId(), userId);
         }
 
-        advertSearchRepo.save(advertEntityMapper.toDocument(savedAdvert));
-        savedAdvert.setIsInElastic(true);
         log.info("Advert {} created by user {}", savedAdvert.getId(), userId);
 
         eventPublisher.publishEvent(new AdvertNotificationEvent(
@@ -128,10 +124,8 @@ public class ProductsService implements IProductsService {
             existing.getWorkSchedule().forEach(schedule -> schedule.setAdvert(existing));
         }
 
-        AdvertDocument advertDocument = advertEntityMapper.toDocument(existing);
+        existing.setIsInElastic(false);
         advertRepo.save(existing);
-        advertSearchRepo.save(advertDocument);
-        existing.setIsInElastic(true);
 
         log.info("Advert {} updated by user {}", existing.getId(), userId);
         return advertEntityMapper.toUpdateRequestDTO(existing);
