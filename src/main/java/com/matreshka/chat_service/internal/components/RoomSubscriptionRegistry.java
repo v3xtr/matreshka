@@ -4,47 +4,65 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 @Slf4j
 public class RoomSubscriptionRegistry {
 
-    private final Map<String, Set<String>> roomSubscribers = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, String>> roomMembers = new ConcurrentHashMap<>();
 
-    private final Map<String, RoomUserPair> sessionToRoomUser = new ConcurrentHashMap<>();
+    private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
 
-    public void subscribe(String sessionId, String roomId, String userId) {
-        roomSubscribers.computeIfAbsent(roomId, k -> ConcurrentHashMap.newKeySet()).add(userId);
-        sessionToRoomUser.put(sessionId, new RoomUserPair(roomId, userId));
+    public synchronized void subscribe(String sessionId, String subscriptionId, String roomId, String userId) {
+        String key = key(sessionId, subscriptionId);
+        Subscription previous = subscriptions.put(key, new Subscription(sessionId, roomId));
+        if (previous != null) {
+            removeMember(previous.roomId(), key);
+        }
+        roomMembers.computeIfAbsent(roomId, id -> new ConcurrentHashMap<>()).put(key, userId);
         log.debug("User {} subscribed to room {}", userId, roomId);
     }
 
-    public void unsubscribeBySession(String sessionId) {
-        RoomUserPair pair = sessionToRoomUser.remove(sessionId);
-        if (pair != null) {
-            Set<String> subscribers = roomSubscribers.get(pair.roomId());
-            if (subscribers != null) {
-                subscribers.remove(pair.userId());
-                if (subscribers.isEmpty()) {
-                    roomSubscribers.remove(pair.roomId());
-                }
-            }
-            log.debug("User {} unsubscribed from room {}", pair.userId(), pair.roomId());
+    public synchronized void unsubscribe(String sessionId, String subscriptionId) {
+        String key = key(sessionId, subscriptionId);
+        Subscription subscription = subscriptions.remove(key);
+        if (subscription != null) {
+            removeMember(subscription.roomId(), key);
+            log.debug("Session {} unsubscribed from room {}", sessionId, subscription.roomId());
         }
     }
 
+    public synchronized void unsubscribeSession(String sessionId) {
+        subscriptions.entrySet().removeIf(entry -> {
+            if (!entry.getValue().sessionId().equals(sessionId)) {
+                return false;
+            }
+            removeMember(entry.getValue().roomId(), entry.getKey());
+            return true;
+        });
+    }
+
     public boolean isUserSubscribedToRoom(String roomId, String userId) {
-        Set<String> subscribers = roomSubscribers.get(roomId);
-        return subscribers != null && subscribers.contains(userId);
+        Map<String, String> members = roomMembers.get(roomId);
+        return members != null && members.containsValue(userId);
     }
 
-    public void unsubscribeAllByUser(String userId) {
-        roomSubscribers.forEach((roomId, subscribers) -> subscribers.remove(userId));
-        sessionToRoomUser.entrySet().removeIf(entry -> entry.getValue().userId().equals(userId));
-        log.debug("User {} disconnected, removed from all rooms", userId);
+    private void removeMember(String roomId, String key) {
+        Map<String, String> members = roomMembers.get(roomId);
+        if (members == null) {
+            return;
+        }
+        members.remove(key);
+        if (members.isEmpty()) {
+            roomMembers.remove(roomId);
+        }
     }
 
-    private record RoomUserPair(String roomId, String userId) {}
+    private static String key(String sessionId, String subscriptionId) {
+        return sessionId + "/" + subscriptionId;
+    }
+
+    private record Subscription(String sessionId, String roomId) {
+    }
 }

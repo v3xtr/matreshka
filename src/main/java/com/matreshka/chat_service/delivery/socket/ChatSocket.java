@@ -59,7 +59,7 @@ public class ChatSocket {
         String canonicalRoomId = RoomIds.canonical(roomId);
 
         chatService.markMessagesAsRead(canonicalRoomId, userId);
-        subscriptionRegistry.subscribe(userId + ":" + canonicalRoomId, canonicalRoomId, userId);
+        subscriptionRegistry.subscribe(headerAccessor.getSessionId(), roomSubscriptionId(canonicalRoomId), canonicalRoomId, userId);
         messagingTemplate.convertAndSendToUser(userId, "/queue/room-entered", canonicalRoomId);
         log.info("User {} entered room {}", userId, canonicalRoomId);
     }
@@ -68,10 +68,14 @@ public class ChatSocket {
     public void leaveRoom(@DestinationVariable String roomId, SimpMessageHeaderAccessor headerAccessor) {
         String userId = extractUserId(headerAccessor);
 
-        subscriptionRegistry.unsubscribeBySession(userId + ":" + RoomIds.canonical(roomId));
+        subscriptionRegistry.unsubscribe(headerAccessor.getSessionId(), roomSubscriptionId(RoomIds.canonical(roomId)));
         log.info("User {} left room {}", userId, RoomIds.canonical(roomId));
     }
 
+
+    private static String roomSubscriptionId(String roomId) {
+        return "room:" + roomId;
+    }
 
     private String extractUserId(SimpMessageHeaderAccessor headerAccessor) {
         String userId = (String) Objects.requireNonNull(headerAccessor.getSessionAttributes()).get("id");

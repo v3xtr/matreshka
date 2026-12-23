@@ -53,6 +53,7 @@ class ChatSocketTest {
 
     private static SimpMessageHeaderAccessor headers(String userId) {
         SimpMessageHeaderAccessor accessor = SimpMessageHeaderAccessor.create();
+        accessor.setSessionId("session-" + userId);
         Map<String, Object> attributes = new HashMap<>();
         if (userId != null) {
             attributes.put("id", userId);
@@ -74,7 +75,7 @@ class ChatSocketTest {
 
     @Test
     void sendMessageSkipsNotificationWhenReceiverInRoom() {
-        registry.subscribe("s1", "a:b", "b");
+        registry.subscribe("s1", "sub-1", "a:b", "b");
         when(chatService.sendMessage("a:b", request, "a")).thenReturn(event);
         when(chatMapper.toResponse(event)).thenReturn(response);
 

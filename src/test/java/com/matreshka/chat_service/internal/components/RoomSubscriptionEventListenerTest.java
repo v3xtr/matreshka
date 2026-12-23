@@ -24,6 +24,7 @@ class RoomSubscriptionEventListenerTest {
     private static Message<byte[]> message(StompCommand command, String sessionId, String destination, String user, Map<String, Object> attributes) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
         accessor.setSessionId(sessionId);
+        accessor.setSubscriptionId("sub-1");
         accessor.setDestination(destination);
         accessor.setSessionAttributes(attributes);
         if (user != null) {
@@ -49,8 +50,8 @@ class RoomSubscriptionEventListenerTest {
     }
 
     @Test
-    void unsubscribeRemovesSession() {
-        registry.subscribe("s1", "r1", "u1");
+    void unsubscribeRemovesSubscription() {
+        registry.subscribe("s1", "sub-1", "r1", "u1");
 
         listener.handleUnsubscribe(new SessionUnsubscribeEvent(this, message(StompCommand.UNSUBSCRIBE, "s1", null, "u1", null)));
 
@@ -58,14 +59,16 @@ class RoomSubscriptionEventListenerTest {
     }
 
     @Test
-    void disconnectRemovesUserFromAllRooms() {
-        registry.subscribe("s1", "r1", "u1");
-        registry.subscribe("u1:r2", "r2", "u1");
+    void disconnectRemovesOnlyThatSessionFromRooms() {
+        registry.subscribe("s1", "sub-1", "r1", "u1");
+        registry.subscribe("s1", "room:r2", "r2", "u1");
+        registry.subscribe("s2", "sub-1", "r3", "u1");
         Map<String, Object> attributes = new HashMap<>(Map.of("id", "u1"));
 
         listener.handleDisconnect(new SessionDisconnectEvent(this, message(StompCommand.DISCONNECT, "s1", null, null, attributes), "s1", CloseStatus.NORMAL));
 
         assertThat(registry.isUserSubscribedToRoom("r1", "u1")).isFalse();
         assertThat(registry.isUserSubscribedToRoom("r2", "u1")).isFalse();
+        assertThat(registry.isUserSubscribedToRoom("r3", "u1")).isTrue();
     }
 }

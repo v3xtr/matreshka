@@ -32,14 +32,14 @@ public class RoomSubscriptionEventListener {
 
         String roomId = RoomIds.fromTopic(destination);
         if (roomId != null) {
-            subscriptionRegistry.subscribe(sessionId, roomId, principal.getName());
+            subscriptionRegistry.subscribe(sessionId, accessor.getSubscriptionId(), roomId, principal.getName());
         }
     }
 
     @EventListener
     public void handleUnsubscribe(SessionUnsubscribeEvent event) {
         StompHeaderAccessor accessor = StompHeaderAccessor.wrap(event.getMessage());
-        subscriptionRegistry.unsubscribeBySession(accessor.getSessionId());
+        subscriptionRegistry.unsubscribe(accessor.getSessionId(), accessor.getSubscriptionId());
     }
 
     @EventListener
@@ -51,10 +51,6 @@ public class RoomSubscriptionEventListener {
                 : null;
 
         log.info("Disconnect event, sessionId={}, userId={}", accessor.getSessionId(), userId);
-        subscriptionRegistry.unsubscribeBySession(accessor.getSessionId());
-
-        if (userId != null) {
-            subscriptionRegistry.unsubscribeAllByUser(userId);
-        }
+        subscriptionRegistry.unsubscribeSession(accessor.getSessionId());
     }
 }
