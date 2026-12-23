@@ -1,7 +1,6 @@
 package com.matreshka.feed_service.internal.configs;
 
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +22,6 @@ public class Scheduler {
     private final IVideoRepo videoRepo;
 
     @Scheduled(fixedRate = 10000)
-    @Transactional
     public void syncViewsToDb() {
         syncMetrics("views:post:*", (videoId, delta) -> {
             if (delta > 0L) {
@@ -61,7 +59,8 @@ public class Scheduler {
                 } catch (IllegalArgumentException e) {
                     log.warn("Invalid UUID in Redis key {}: {}", key, videoIdStr);
                 } catch (Exception e) {
-                    log.error("Failed to sync metric for key {}", key, e);
+                    redisTemplate.opsForValue().increment(key, delta);
+                    log.error("Failed to sync metric for key {}, delta {} returned to Redis", key, delta, e);
                 }
             } else {
                 redisTemplate.delete(key);

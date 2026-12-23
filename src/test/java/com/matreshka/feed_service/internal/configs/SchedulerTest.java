@@ -56,6 +56,19 @@ class SchedulerTest {
     }
 
     @Test
+    void syncViewsReturnsDeltaToRedisWhenDatabaseUpdateFails() {
+        String key = "views:post:" + videoId + ":userIdu";
+        when(redisTemplate.keys("views:post:*")).thenReturn(Set.of(key));
+        when(valueOps.getAndSet(key, "0")).thenReturn("3");
+        doThrow(new IllegalStateException("db down")).when(videoRepo).incrementViews(videoId, 3L);
+
+        scheduler.syncViewsToDb();
+
+        verify(valueOps).increment(key, 3L);
+        verify(redisTemplate, never()).delete(key);
+    }
+
+    @Test
     void syncDoesNothingWithoutKeys() {
         when(redisTemplate.keys("views:post:*")).thenReturn(Set.of());
 

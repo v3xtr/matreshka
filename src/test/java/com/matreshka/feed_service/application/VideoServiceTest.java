@@ -118,7 +118,9 @@ class VideoServiceTest {
 
     @Test
     void markAsFavoriteIsIdempotent() {
-        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.of(new FavoriteVideo()));
+        when(userRepo.existsById("u")).thenReturn(true);
+        when(videoRepo.existsById(videoId)).thenReturn(true);
+        when(favoriteVideoRepo.insertIfAbsent(any(), eq("u"), eq(videoId))).thenReturn(0);
 
         videoService.markAsFavorite("u", videoId);
 
@@ -127,41 +129,32 @@ class VideoServiceTest {
 
     @Test
     void markAsFavoriteSavesNewFavorite() {
-        VideoEntity videoRef = new VideoEntity();
-        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
         when(userRepo.existsById("u")).thenReturn(true);
         when(videoRepo.existsById(videoId)).thenReturn(true);
-        when(userRepo.getReferenceById("u")).thenReturn(owner);
-        when(videoRepo.getReferenceById(videoId)).thenReturn(videoRef);
+        when(favoriteVideoRepo.insertIfAbsent(any(), eq("u"), eq(videoId))).thenReturn(1);
 
         videoService.markAsFavorite("u", videoId);
 
-        ArgumentCaptor<FavoriteVideo> captor = ArgumentCaptor.forClass(FavoriteVideo.class);
-        verify(favoriteVideoRepo).save(captor.capture());
-        assertThat(captor.getValue().getUser()).isSameAs(owner);
-        assertThat(captor.getValue().getVideo()).isSameAs(videoRef);
-        assertThat(captor.getValue().isFavorite()).isTrue();
+        verify(favoriteVideoRepo).insertIfAbsent(any(UUID.class), eq("u"), eq(videoId));
     }
 
     @Test
     void markAsFavoriteRejectsUnknownUser() {
-        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
         when(userRepo.existsById("u")).thenReturn(false);
 
         assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
                 .isInstanceOf(NotFoundException.class);
-        verify(favoriteVideoRepo, never()).save(any());
+        verifyNoInteractions(favoriteVideoRepo);
     }
 
     @Test
     void markAsFavoriteRejectsUnknownVideo() {
-        when(favoriteVideoRepo.findByUserIdAndVideoId("u", videoId)).thenReturn(Optional.empty());
         when(userRepo.existsById("u")).thenReturn(true);
         when(videoRepo.existsById(videoId)).thenReturn(false);
 
         assertThatThrownBy(() -> videoService.markAsFavorite("u", videoId))
                 .isInstanceOf(NotFoundException.class);
-        verify(favoriteVideoRepo, never()).save(any());
+        verifyNoInteractions(favoriteVideoRepo);
     }
 
     @Test
@@ -177,29 +170,21 @@ class VideoServiceTest {
     @Test
     void repeatViewAfterSyncIsNotCountedAgain() {
         when(videoCacheRepo.hasViewed(videoId.toString(), "u")).thenReturn(false);
-        when(videoRepo.hasViewed(videoId, "u")).thenReturn(true);
+        when(viewRepo.insertIfAbsent(any(), eq("u"), eq(videoId), any())).thenReturn(0);
 
         videoService.addView(new VideoRequestDTO("u", videoId.toString()));
 
         verify(videoCacheRepo, never()).addView(any(), any());
         verify(videoRepo, never()).incrementViews(any(), anyLong());
-        verifyNoInteractions(viewRepo);
     }
 
     @Test
     void addViewPersistsNewView() {
-        VideoEntity videoRef = new VideoEntity();
-        when(userRepo.getReferenceById("u")).thenReturn(owner);
-        when(videoRepo.getReferenceById(videoId)).thenReturn(videoRef);
+        when(viewRepo.insertIfAbsent(any(), eq("u"), eq(videoId), any())).thenReturn(1);
 
         videoService.addView(new VideoRequestDTO("u", videoId.toString()));
 
-        ArgumentCaptor<ViewEntity> captor = ArgumentCaptor.forClass(ViewEntity.class);
-        verify(viewRepo).save(captor.capture());
         verify(videoCacheRepo).addView(videoId.toString(), "u");
-        assertThat(captor.getValue().getUser()).isSameAs(owner);
-        assertThat(captor.getValue().getVideo()).isSameAs(videoRef);
-        assertThat(captor.getValue().getViewedAt()).isNotNull();
     }
 
     @Test

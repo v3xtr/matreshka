@@ -3,6 +3,7 @@ package com.matreshka.feed_service.internal.repo;
 import com.matreshka.feed_service.internal.infrastructure.persistence.VideoEntity;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -36,6 +37,7 @@ public interface IVideoRepo extends JpaRepository<VideoEntity, UUID> {
     boolean hasViewed(@Param("videoId") UUID videoId, @Param("userId") String userId);
 
     @Modifying
+    @Transactional
     @Query("UPDATE VideoEntity v SET v.viewsCount = v.viewsCount + :delta WHERE v.id = :videoId")
     void incrementViews(@Param("videoId") UUID videoId, @Param("delta") long delta);
 }

@@ -8,10 +8,8 @@ import com.matreshka.feed_service.internal.ForbiddenException;
 import com.matreshka.feed_service.internal.NotFoundException;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IUserMapper;
 import com.matreshka.feed_service.internal.infrastructure.mapper.IVideoMapper;
-import com.matreshka.feed_service.internal.infrastructure.persistence.FavoriteVideo;
 import com.matreshka.feed_service.internal.infrastructure.persistence.UserEntity;
 import com.matreshka.feed_service.internal.infrastructure.persistence.VideoEntity;
-import com.matreshka.feed_service.internal.infrastructure.persistence.ViewEntity;
 import com.matreshka.feed_service.internal.repo.IFavoriteVideoRepo;
 import com.matreshka.feed_service.internal.repo.IUserRepo;
 import com.matreshka.feed_service.internal.repo.IVideoRepo;
@@ -107,10 +105,6 @@ public class VideoService implements IVideoService {
     @Override
     @Transactional
     public void markAsFavorite(String userId, UUID videoUuid) {
-        if (favoriteVideoRepo.findByUserIdAndVideoId(userId, videoUuid).isPresent()) {
-            log.info("[VideoService] Video {} already in favorites for user {}", videoUuid, userId);
-            return;
-        }
         if (!userRepo.existsById(userId)) {
             throw new NotFoundException("Пользователь не найден");
         }
@@ -118,16 +112,9 @@ public class VideoService implements IVideoService {
             throw new NotFoundException("Видео не найдено");
         }
 
-        UserEntity userRef = userRepo.getReferenceById(userId);
-        VideoEntity videoRef = videoRepo.getReferenceById(videoUuid);
-
-        FavoriteVideo favoriteVideo = new FavoriteVideo();
-        favoriteVideo.setUser(userRef);
-        favoriteVideo.setVideo(videoRef);
-        favoriteVideo.setFavorite(true);
-
-        favoriteVideoRepo.save(favoriteVideo);
-        log.info("[VideoService] Video {} marked as favorite for user {}", videoUuid, userId);
+        if (favoriteVideoRepo.insertIfAbsent(UUID.randomUUID(), userId, videoUuid) > 0) {
+            log.info("[VideoService] Video {} marked as favorite for user {}", videoUuid, userId);
+        }
     }
 
     @Override
@@ -150,23 +137,11 @@ public class VideoService implements IVideoService {
             return;
         }
 
-        boolean isViewInDB = videoRepo.hasViewed(UUID.fromString(videoId), userId);
-
-        if (isViewInDB) {
+        if (viewRepo.insertIfAbsent(UUID.randomUUID(), userId, UUID.fromString(videoId), LocalDateTime.now()) == 0) {
             return;
         }
 
         videoCacheRepo.addView(videoId, userId);
-
-        UserEntity userRef = userRepo.getReferenceById(userId);
-        VideoEntity videoRef = videoRepo.getReferenceById(UUID.fromString(videoId));
-
-        ViewEntity view = new ViewEntity();
-        view.setUser(userRef);
-        view.setVideo(videoRef);
-        view.setViewedAt(LocalDateTime.now());
-
-        viewRepo.save(view);
 
         log.info("[VideoService] New view registered for video {} by user {}", videoId, userId);
     }
