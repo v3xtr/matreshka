@@ -40,17 +40,7 @@ public class ReviewService implements IReviewService {
         ReviewEntity review = reviewMapper.toEntity(reviewRequestDTO, targetUser);
 
         reviewRepo.save(review);
-
-        double currentRating = targetUser.getRating() != null ? targetUser.getRating() : 5.0;
-        int currentCount = targetUser.getRatingsCount() != null ? targetUser.getRatingsCount() : 0;
-
-        double newRating = ((currentRating * currentCount) + reviewRequestDTO.ratingValue()) / (currentCount + 1);
-        newRating = Math.round(newRating * 10.0) / 10.0;
-
-        targetUser.setRating(newRating);
-        targetUser.setRatingsCount(currentCount + 1);
-
-        userRepo.save(targetUser);
+        userRepo.addRating(targetUser.getId(), reviewRequestDTO.ratingValue());
         log.info("Review for user {} created by {}", targetUser.getId(), reviewRequestDTO.authorId());
     }
 

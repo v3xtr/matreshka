@@ -41,7 +41,7 @@ class ReviewServiceTest {
     private final UUID reviewId = UUID.randomUUID();
 
     @Test
-    void createReviewSavesReviewAndRecalculatesRating() {
+    void createReviewSavesReviewAndAddsRatingAtomically() {
         UserEntity target = UserEntity.builder().id("u1").rating(4.0).ratingsCount(2).build();
         ReviewRequestDTO dto = new ReviewRequestDTO("u1", "a1", 5, "great");
         ReviewEntity review = new ReviewEntity();
@@ -51,21 +51,8 @@ class ReviewServiceTest {
         reviewService.createReview(dto);
 
         verify(reviewRepo).save(review);
-        verify(userRepo).save(target);
-        assertThat(target.getRating()).isEqualTo(4.3);
-        assertThat(target.getRatingsCount()).isEqualTo(3);
-    }
-
-    @Test
-    void createReviewFirstRatingReplacesDefault() {
-        UserEntity target = UserEntity.builder().id("u1").rating(null).ratingsCount(null).build();
-        ReviewRequestDTO dto = new ReviewRequestDTO("u1", "a1", 2, "meh");
-        when(userRepo.findById("u1")).thenReturn(Optional.of(target));
-
-        reviewService.createReview(dto);
-
-        assertThat(target.getRating()).isEqualTo(2.0);
-        assertThat(target.getRatingsCount()).isEqualTo(1);
+        verify(userRepo).addRating("u1", 5);
+        verify(userRepo, never()).save(any());
     }
 
     @Test

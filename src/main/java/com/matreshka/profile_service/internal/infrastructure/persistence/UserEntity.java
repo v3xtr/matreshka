@@ -32,11 +32,11 @@ public class UserEntity {
     private ROLE role;
 
     @Builder.Default
-    @Column(name = "rating")
+    @Column(name = "rating", updatable = false)
     private Double rating = 5.0;
 
     @Builder.Default
-    @Column(name = "ratings_count")
+    @Column(name = "ratings_count", updatable = false)
     private Integer ratingsCount = 0;
 
     @OneToMany(mappedBy = "userEntity", cascade = CascadeType.ALL, orphanRemoval = true)
