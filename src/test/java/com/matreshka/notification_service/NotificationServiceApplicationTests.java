@@ -8,6 +8,7 @@ import com.matreshka.notification_service.internal.models.AuthNotificationEvent;
 import com.matreshka.notification_service.internal.models.ChatNotificationEvent;
 import com.matreshka.notification_service.internal.repo.INotificationRepo;
 import com.matreshka.notification_service.internal.repo.IPushTokenRepo;
+import com.matreshka.notification_service.delivery.http.dto.NotificationRequestDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,6 +66,14 @@ class NotificationServiceApplicationTests {
 
         assertThat(pushTokenRepo.findByUserId("u1")).map(PushTokenEntity::getToken).contains("tok");
         assertThat(notificationRepo.findAllByUserId("u1")).isEmpty();
+    }
+
+    @Test
+    void saveTokenReplacesTokenOfSameUser() {
+        notificationService.saveToken("token-user", new NotificationRequestDTO("first"));
+        notificationService.saveToken("token-user", new NotificationRequestDTO("second"));
+
+        assertThat(pushTokenRepo.findByUserId("token-user")).map(PushTokenEntity::getToken).contains("second");
     }
 
     @Test

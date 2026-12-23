@@ -58,7 +58,7 @@ public class NotificationService implements INotificationService {
                 messageBody,
                 data,
                 () -> {
-                    pushTokenRepo.deleteByUserId(userId);
+                    pushTokenRepo.deleteByUserIdAndToken(userId, token);
                     log.info("Removed stale push token for userId {}", userId);
                 }
         );
@@ -67,10 +67,7 @@ public class NotificationService implements INotificationService {
     @Override
     @Transactional
     public void saveToken(String userId, NotificationRequestDTO notificationRequestDTO){
-        PushTokenEntity entity = pushTokenRepo.findByUserId(userId)
-                .orElseGet(() -> PushTokenEntity.builder().userId(userId).build());
-        entity.setToken(notificationRequestDTO.token());
-        pushTokenRepo.save(entity);
+        pushTokenRepo.upsert(userId, notificationRequestDTO.token());
         log.info("Saved push token of user {}", userId);
     }
 

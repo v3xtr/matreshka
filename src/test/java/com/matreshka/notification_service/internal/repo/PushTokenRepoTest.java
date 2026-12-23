@@ -20,14 +20,24 @@ class PushTokenRepoTest {
     private IPushTokenRepo pushTokenRepo;
 
     @Test
-    void deleteByUserIdWorksWithoutCallerTransaction() {
+    void deleteByUserIdAndTokenWorksWithoutCallerTransaction() {
         pushTokenRepo.save(PushTokenEntity.builder().userId("u1").token("tok").build());
         pushTokenRepo.save(PushTokenEntity.builder().userId("u2").token("tok2").build());
 
-        pushTokenRepo.deleteByUserId("u1");
+        pushTokenRepo.deleteByUserIdAndToken("u1", "tok");
 
         assertThat(pushTokenRepo.findByUserId("u1")).isEmpty();
         assertThat(pushTokenRepo.findByUserId("u2")).isPresent();
+        pushTokenRepo.deleteAll();
+    }
+
+    @Test
+    void staleTokenDeleteKeepsTokenRegisteredMeanwhile() {
+        pushTokenRepo.save(PushTokenEntity.builder().userId("u1").token("new").build());
+
+        pushTokenRepo.deleteByUserIdAndToken("u1", "old");
+
+        assertThat(pushTokenRepo.findByUserId("u1")).map(PushTokenEntity::getToken).contains("new");
         pushTokenRepo.deleteAll();
     }
 }

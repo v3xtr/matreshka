@@ -74,7 +74,7 @@ class NotificationServiceTest {
 
         verify(pushNotificationSender).sendPush(eq("tok"), eq("Новое сообщение от u2"), eq("hello"),
                 eq(Map.of("senderId", "u2", "type", "CHAT_MESSAGE")), any(Runnable.class));
-        verify(pushTokenRepo, never()).deleteByUserId(anyString());
+        verify(pushTokenRepo, never()).deleteByUserIdAndToken(anyString(), anyString());
     }
 
     @Test
@@ -86,31 +86,14 @@ class NotificationServiceTest {
         verify(pushNotificationSender).sendPush(anyString(), anyString(), anyString(), anyMap(), callback.capture());
         callback.getValue().run();
 
-        verify(pushTokenRepo).deleteByUserId("u1");
+        verify(pushTokenRepo).deleteByUserIdAndToken("u1", "tok");
     }
 
     @Test
-    void saveTokenUpdatesExistingEntity() {
-        PushTokenEntity existing = PushTokenEntity.builder().id(UUID.randomUUID()).userId("u1").token("old").build();
-        when(pushTokenRepo.findByUserId("u1")).thenReturn(Optional.of(existing));
-
-        notificationService.saveToken("u1", new NotificationRequestDTO("new"));
-
-        verify(pushTokenRepo).save(existing);
-        assertThat(existing.getToken()).isEqualTo("new");
-    }
-
-    @Test
-    void saveTokenCreatesEntityForNewUser() {
-        when(pushTokenRepo.findByUserId("u1")).thenReturn(Optional.empty());
-        ArgumentCaptor<PushTokenEntity> saved = ArgumentCaptor.forClass(PushTokenEntity.class);
-
+    void saveTokenUpsertsToken() {
         notificationService.saveToken("u1", new NotificationRequestDTO("tok"));
 
-        verify(pushTokenRepo).save(saved.capture());
-        assertThat(saved.getValue().getUserId()).isEqualTo("u1");
-        assertThat(saved.getValue().getToken()).isEqualTo("tok");
-        assertThat(saved.getValue().getId()).isNull();
+        verify(pushTokenRepo).upsert("u1", "tok");
     }
 
     @Test
