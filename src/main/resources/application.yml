@@ -98,7 +98,7 @@ spring:
 
 server:
   port: 8007
-  forward-headers-strategy: native
+  forward-headers-strategy: framework
 
 jwt:
   access:
@@ -110,8 +110,6 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
-    config-url: /api-docs/feed/v3/api-docs
-    url: /api-docs/feed/v3/api-docs
 
 logging:
   pattern:
