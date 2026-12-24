@@ -1,5 +1,6 @@
 package com.matreshka.chat_service.delivery.socket;
 
+import com.matreshka.chat_service.internal.repo.InMemoryRoomPresenceRepo;
 import com.matreshka.chat_service.application.port.IChatService;
 import com.matreshka.chat_service.delivery.broker.BrokerProducer;
 import com.matreshka.chat_service.delivery.broker.dto.NotificationEvent;
@@ -47,7 +48,7 @@ class ChatSocketTest {
 
     @BeforeEach
     void setUp() {
-        registry = new RoomSubscriptionRegistry();
+        registry = new RoomSubscriptionRegistry(new InMemoryRoomPresenceRepo());
         chatSocket = new ChatSocket(chatService, messagingTemplate, brokerProducer, chatMapper, registry);
     }
 

@@ -1,6 +1,9 @@
 package com.matreshka.chat_service.internal.components;
 
+import com.matreshka.chat_service.internal.repo.InMemoryRoomPresenceRepo;
+import com.matreshka.chat_service.internal.repo.port.IRoomPresenceRepo;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.QueryTimeoutException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,10 +14,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RoomSubscriptionRegistryTest {
 
-    private final RoomSubscriptionRegistry registry = new RoomSubscriptionRegistry();
+    private final InMemoryRoomPresenceRepo presenceRepo = new InMemoryRoomPresenceRepo();
+    private final RoomSubscriptionRegistry registry = new RoomSubscriptionRegistry(presenceRepo);
 
     @Test
     void subscribedUserIsVisibleInRoom() {
@@ -98,5 +105,33 @@ class RoomSubscriptionRegistryTest {
 
         assertThat(registry.isUserSubscribedToRoom("r1", "u2")).isTrue();
         assertThat(registry.isUserSubscribedToRoom("r1", "u1")).isFalse();
+    }
+
+    @Test
+    void presenceIsSharedBetweenPods() {
+        RoomSubscriptionRegistry otherPod = new RoomSubscriptionRegistry(presenceRepo);
+
+        registry.subscribe("s1", "sub-1", "r1", "u1");
+
+        assertThat(otherPod.isUserSubscribedToRoom("r1", "u1")).isTrue();
+    }
+
+    @Test
+    void sameSessionIdOnAnotherPodDoesNotRemoveThisPodsSubscription() {
+        RoomSubscriptionRegistry otherPod = new RoomSubscriptionRegistry(presenceRepo);
+        registry.subscribe("0", "sub-1", "r1", "u1");
+        otherPod.subscribe("0", "sub-1", "r1", "u1");
+
+        otherPod.unsubscribeSession("0");
+
+        assertThat(registry.isUserSubscribedToRoom("r1", "u1")).isTrue();
+    }
+
+    @Test
+    void unavailablePresenceStoreTreatsUserAsAbsent() {
+        IRoomPresenceRepo broken = mock(IRoomPresenceRepo.class);
+        when(broken.isPresent(any(), any(), any())).thenThrow(new QueryTimeoutException("redis down"));
+
+        assertThat(new RoomSubscriptionRegistry(broken).isUserSubscribedToRoom("r1", "u1")).isFalse();
     }
 }

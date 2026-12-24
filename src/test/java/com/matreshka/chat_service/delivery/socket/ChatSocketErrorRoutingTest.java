@@ -1,5 +1,6 @@
 package com.matreshka.chat_service.delivery.socket;
 
+import com.matreshka.chat_service.internal.repo.InMemoryRoomPresenceRepo;
 import com.matreshka.chat_service.application.port.IChatService;
 import com.matreshka.chat_service.delivery.broker.BrokerProducer;
 import com.matreshka.chat_service.delivery.http.dto.ErrorResponse;
@@ -50,7 +51,7 @@ class ChatSocketErrorRoutingTest {
     void setUp() {
         StaticApplicationContext context = new StaticApplicationContext();
         context.registerBean(ChatSocket.class, () -> new ChatSocket(chatService, messagingTemplate, brokerProducer,
-                mock(IChatMapper.class), new RoomSubscriptionRegistry()));
+                mock(IChatMapper.class), new RoomSubscriptionRegistry(new InMemoryRoomPresenceRepo())));
         context.registerBean(ChatSocketExceptionHandler.class);
         context.refresh();
 

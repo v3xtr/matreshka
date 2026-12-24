@@ -1,5 +1,6 @@
 package com.matreshka.chat_service.internal.components;
 
+import com.matreshka.chat_service.internal.repo.InMemoryRoomPresenceRepo;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -18,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RoomSubscriptionEventListenerTest {
 
-    private final RoomSubscriptionRegistry registry = new RoomSubscriptionRegistry();
+    private final RoomSubscriptionRegistry registry = new RoomSubscriptionRegistry(new InMemoryRoomPresenceRepo());
     private final RoomSubscriptionEventListener listener = new RoomSubscriptionEventListener(registry);
 
     private static Message<byte[]> message(StompCommand command, String sessionId, String destination, String user, Map<String, Object> attributes) {
